@@ -2,32 +2,33 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FUTBELT 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FUTBELT</title>
 <style>
 body{margin:0;background:#101820;color:white;font-family:Arial;text-align:center}
-h1{color:#53f29a;font-size:38px;margin:12px}
-p{margin:5px}
-canvas{display:block;width:100%;height:75vh}
+h1{color:#53f29a;margin:10px}
+p{margin:6px}
+#score{font-size:23px;color:#53f29a;font-weight:bold;padding:10px}
+canvas{display:block}
 </style>
 </head>
 <body>
 
 <h1>⚽ FUTBELT</h1>
-<p>🏆 ¡Bienvenido a tu estadio!</p>
-<p>Controles: W A S D o flechas para moverte</p>
+<p>WASD o flechas: moverse | ESPACIO: chutar</p>
+<div id="score">LOCAL 0 - 0 VISITANTE</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
 
-const camera=new THREE.PerspectiveCamera(60,innerWidth/(innerHeight*.75),.1,1000);
-camera.position.set(0,19,29);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/(innerHeight*.72),.1,1000);
+camera.position.set(0,20,30);
 camera.lookAt(0,0,0);
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth,innerHeight*.75);
+renderer.setSize(innerWidth,innerHeight*.72);
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x444444,2));
@@ -43,18 +44,6 @@ new THREE.MeshStandardMaterial({color:0x168a35})
 grass.rotation.x=-Math.PI/2;
 scene.add(grass);
 
-// FRANJAS DEL CÉSPED
-for(let i=0;i<9;i++){
-const stripe=new THREE.Mesh(
-new THREE.PlaneGeometry(30,5),
-new THREE.MeshBasicMaterial({color:i%2?0x168a35:0x198f3b})
-);
-stripe.rotation.x=-Math.PI/2;
-stripe.position.set(0,.01,-20+i*5);
-scene.add(stripe);
-}
-
-// LÍNEAS
 function line(x1,z1,x2,z2){
 const g=new THREE.BufferGeometry().setFromPoints([
 new THREE.Vector3(x1,.04,z1),
@@ -68,7 +57,6 @@ line(-15,-22.5,-15,22.5);
 line(15,-22.5,15,22.5);
 line(-15,0,15,0);
 
-// CÍRCULO CENTRAL
 const circle=new THREE.Mesh(
 new THREE.RingGeometry(4.8,5,64),
 new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide})
@@ -78,40 +66,32 @@ circle.position.y=.05;
 scene.add(circle);
 
 // GRADAS
-function stand(x,z,w,d,color){
+function stand(x,z,w,d){
 const s=new THREE.Mesh(
 new THREE.BoxGeometry(w,3,d),
-new THREE.MeshStandardMaterial({color})
+new THREE.MeshStandardMaterial({color:0x26374d})
 );
 s.position.set(x,1.5,z);
 scene.add(s);
 }
-stand(-18,0,5,48,0x26374d);
-stand(18,0,5,48,0x26374d);
-stand(0,-26,40,5,0x26374d);
-stand(0,26,40,5,0x26374d);
+stand(-18,0,5,48);
+stand(18,0,5,48);
+stand(0,-26,40,5);
+stand(0,26,40,5);
 
 // PORTERÍAS
 function goal(z){
 const material=new THREE.MeshStandardMaterial({color:0xffffff});
-const post1=new THREE.Mesh(new THREE.BoxGeometry(.25,3,.25),material);
-const post2=post1.clone();
+const p1=new THREE.Mesh(new THREE.BoxGeometry(.25,3,.25),material);
+const p2=p1.clone();
 const bar=new THREE.Mesh(new THREE.BoxGeometry(7,.25,.25),material);
-post1.position.set(-3.5,1.5,z);
-post2.position.set(3.5,1.5,z);
+p1.position.set(-3.5,1.5,z);
+p2.position.set(3.5,1.5,z);
 bar.position.set(0,3,z);
-scene.add(post1,post2,bar);
+scene.add(p1,p2,bar);
 }
 goal(-22);
 goal(22);
-
-// BALÓN
-const ball=new THREE.Mesh(
-new THREE.SphereGeometry(.7,32,32),
-new THREE.MeshStandardMaterial({color:0xffffff})
-);
-ball.position.set(0,.7,0);
-scene.add(ball);
 
 // JUGADOR
 const player=new THREE.Group();
@@ -121,6 +101,7 @@ new THREE.MeshStandardMaterial({color:0x185adb})
 );
 body.position.y=1.5;
 player.add(body);
+
 const head=new THREE.Mesh(
 new THREE.SphereGeometry(.55,24,24),
 new THREE.MeshStandardMaterial({color:0xffcc99})
@@ -130,33 +111,101 @@ player.add(head);
 player.position.set(0,0,7);
 scene.add(player);
 
+// BALÓN
+const ball=new THREE.Mesh(
+new THREE.SphereGeometry(.7,32,32),
+new THREE.MeshStandardMaterial({color:0xffffff})
+);
+ball.position.set(0,.7,0);
+scene.add(ball);
+
 // MARCADOR
-const board=document.createElement("div");
-board.innerHTML="FUTBELT 🏆<br>LOCAL 0 - 0 VISITANTE";
-board.style.cssText="background:#17243a;color:#53f29a;padding:12px;font-size:20px;font-weight:bold";
-document.body.insertBefore(board,renderer.domElement);
+let local=0, visitante=0;
+function updateScore(){
+document.getElementById("score").innerText=
+"LOCAL "+local+" - "+visitante+" VISITANTE";
+}
 
 // CONTROLES
 const keys={};
-window.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+let ballVelocity=new THREE.Vector3();
+let shotCooldown=false;
+
+window.addEventListener("keydown",e=>{
+keys[e.key.toLowerCase()]=true;
+if(e.code==="Space"){
+e.preventDefault();
+shoot();
+}
+});
 window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 
+// CHUTAR
+function shoot(){
+const distance=player.position.distanceTo(ball.position);
+if(distance<3&&!shotCooldown){
+const direction=new THREE.Vector3(0,0,-1);
+ballVelocity.copy(direction.multiplyScalar(.65));
+shotCooldown=true;
+setTimeout(()=>shotCooldown=false,500);
+}
+}
+
+// REINICIAR BALÓN
+function resetBall(){
+ball.position.set(0,.7,0);
+ballVelocity.set(0,0,0);
+}
+
+// JUEGO
 function animate(){
 requestAnimationFrame(animate);
+
 if(keys.w||keys.arrowup)player.position.z-=.15;
 if(keys.s||keys.arrowdown)player.position.z+=.15;
 if(keys.a||keys.arrowleft)player.position.x-=.15;
 if(keys.d||keys.arrowright)player.position.x+=.15;
+
 player.position.x=Math.max(-14,Math.min(14,player.position.x));
 player.position.z=Math.max(-21,Math.min(21,player.position.z));
+
+// MOVIMIENTO DEL BALÓN
+ball.position.add(ballVelocity);
+ballVelocity.multiplyScalar(.985);
+if(ball.position.y<.7)ball.position.y=.7;
+
+// GOLES
+if(Math.abs(ball.position.x)<3.5){
+if(ball.position.z<-22){
+local++;
+updateScore();
+resetBall();
+}
+if(ball.position.z>22){
+visitante++;
+updateScore();
+resetBall();
+}
+}
+
+// LÍMITES
+if(Math.abs(ball.position.x)>14)ballVelocity.x*=-.7;
+if(Math.abs(ball.position.z)>23)ballVelocity.z*=-.7;
+
+// ACERCAR BALÓN AL JUGADOR
+if(player.position.distanceTo(ball.position)<1.5&&ballVelocity.length()<.05){
+ball.position.x+=(player.position.x-ball.position.x)*-.02;
+ball.position.z+=(player.position.z-ball.position.z)*-.02;
+}
+
 renderer.render(scene,camera);
 }
 animate();
 
 window.addEventListener("resize",()=>{
-camera.aspect=innerWidth/(innerHeight*.75);
+camera.aspect=innerWidth/(innerHeight*.72);
 camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight*.75);
+renderer.setSize(innerWidth,innerHeight*.72);
 });
 </script>
 </body>
