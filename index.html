@@ -112,7 +112,10 @@ let keys={};
 let ballVelocity=new THREE.Vector3();
 let homeColor,awayColor;
 let lastKick=0;
-
+let ballControlUntil=0;
+let slideTimer=0;
+let slideDirection=new THREE.Vector3();
+ 
 const game=document.getElementById('game');
 
 function showSelection(){
@@ -217,23 +220,77 @@ function createPitch(){
  line(0,0,38,.13);
  const circle=new THREE.Mesh(new THREE.RingGeometry(5.8,5.95,64),lineMat);
  circle.rotation.x=-Math.PI/2;circle.position.y=.04;scene.add(circle);
- const box=new THREE.Mesh(new THREE.PlaneGeometry(16,8),
-  new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true}));
- box.rotation.x=-Math.PI/2;box.position.set(0,.04,-25);scene.add(box);
- const box2=box.clone();box2.position.z=25;scene.add(box2);
+ const lineMat2=new THREE.MeshBasicMaterial({color:0xffffff});
+
+function fieldLine(x,z,w,h){
+ const line=new THREE.Mesh(
+  new THREE.PlaneGeometry(w,h),
+  lineMat2
+ );
+ line.rotation.x=-Math.PI/2;
+ line.position.set(x,.05,z);
+ scene.add(line);
+}
+
+// Áreas grandes
+for(const side of [-1,1]){
+ const z=side*22;
+
+ fieldLine(0,z,18,.13);
+ fieldLine(-9,z-side*3, .13,6);
+ fieldLine(9,z-side*3,.13,6);
+ fieldLine(0,z-side*6,18,.13);
+
+ // Áreas pequeñas
+ const smallZ=side*26;
+
+ fieldLine(0,smallZ,9,.13);
+ fieldLine(-4.5,smallZ-side*1.5,.13,3);
+ fieldLine(4.5,smallZ-side*1.5,.13,3);
+ fieldLine(0,smallZ-side*3,9,.13);
 }
 
 function createGoals(){
+ const white=new THREE.MeshStandardMaterial({color:0xffffff});
+ const netMat=new THREE.MeshBasicMaterial({
+  color:0xffffff,
+  wireframe:true,
+  transparent:true,
+  opacity:.45
+ });
+
  for(const z of [-29,29]){
   const goal=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff});
-  const bar1=new THREE.Mesh(new THREE.BoxGeometry(.2,3.2,.2),mat);
-  const bar2=bar1.clone();bar2.position.x=7;
-  const cross=new THREE.Mesh(new THREE.BoxGeometry(7.2,.2,.2),mat);
-  cross.position.set(3.5,3.1,0);
-  bar1.position.set(0,1.5,0);bar2.position.set(7,1.5,0);
-  goal.add(bar1,bar2,cross);
-  goal.position.set(-3.5,0,z);scene.add(goal);
+
+  // Postes
+  for(const x of [-3.6,3.6]){
+   const post=new THREE.Mesh(
+    new THREE.CylinderGeometry(.13,.13,3.2,12),
+    white
+   );
+   post.position.set(x,1.6,0);
+   goal.add(post);
+  }
+
+  // Larguero
+  const crossbar=new THREE.Mesh(
+   new THREE.CylinderGeometry(.13,.13,7.2,12),
+   white
+  );
+  crossbar.rotation.z=Math.PI/2;
+  crossbar.position.set(0,3.2,0);
+  goal.add(crossbar);
+
+  // Red
+  const net=new THREE.Mesh(
+   new THREE.BoxGeometry(7.2,3.1,2.5),
+   netMat
+  );
+  net.position.set(0,1.55,z<0?-1.25:1.25);
+  goal.add(net);
+
+  goal.position.z=z;
+  scene.add(goal);
  }
 }
 
@@ -386,10 +443,15 @@ function updateScore(){
 
 function kick(power,direction){
  if(!running)return;
+
  const now=performance.now();
  if(now-lastKick<350)return;
+
  lastKick=now;
+ ballControlUntil=now+850;
+
  const dir=direction.clone().normalize();
+
  ballVelocity.x=dir.x*power;
  ballVelocity.z=dir.z*power;
  ballVelocity.y=power*.12;
@@ -408,6 +470,29 @@ function animate(){
   0,
   (keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)
  );
+ // SEGADA CON LA TECLA C
+if(keys['c'] && slideTimer<=0){
+ slideTimer=.65;
+
+ slideDirection.set(
+  Math.sin(player.rotation.y),
+  0,
+  Math.cos(player.rotation.y)
+ );
+
+ // Intentar recuperar el balón
+ if(player.position.distanceTo(ball.position)<4){
+  const dir=slideDirection.clone();
+  ballVelocity.x=dir.x*11;
+  ballVelocity.z=dir.z*11;
+  ballControlUntil=performance.now()+700;
+ }
+}
+ // Movimiento durante la segada
+if(slideTimer>0){
+ slideTimer-=dt;
+ player.position.addScaledVector(slideDirection,13*dt);
+}
  if(move.length()>0){
   move.normalize();
   const speed=keys['shift']?13:8;
@@ -419,13 +504,20 @@ function animate(){
 
  // Acercar el balón al jugador al tocarlo
  const distance=player.position.distanceTo(ball.position);
- if(distance<1.6){
-  const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-  ball.position.x=player.position.x+forward.x*1.1;
-  ball.position.z=player.position.z+forward.z*1.1;
-  if(keys[' '])kick(20,forward);
-  if(keys['e'])kick(12,forward);
- }
+const forward=new THREE.Vector3(
+ Math.sin(player.rotation.y),
+ 0,
+ Math.cos(player.rotation.y)
+);
+
+if(distance<1.8 && performance.now()>ballControlUntil){
+ ball.position.x=player.position.x+forward.x*1.1;
+ ball.position.z=player.position.z+forward.z*1.1;
+ ballVelocity.set(0,0,0);
+
+ if(keys[' '])kick(23,forward);
+ if(keys['e'])kick(13,forward);
+}
 
  // Movimiento del balón
  ballVelocity.y-=18*dt;
