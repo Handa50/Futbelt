@@ -384,7 +384,11 @@ makePlayer=function(color,x,y,z){
  return p;
 };
 
-window.addEventListener('keydown',e=>{
+ window.showSelection = showSelection;
+window.backMenu = backMenu;
+window.showInstructions = showInstructions;
+window.startGame = startGame;
+ window.addEventListener('keydown',e=>{
  keys[e.key.toLowerCase()]=true;
  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();
 });
