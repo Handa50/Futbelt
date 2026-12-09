@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FUTBELT</title>
+<title>FUTBELT 3D — Partido</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;overflow:hidden;background:#07111d;color:white;font-family:Arial,Helvetica,sans-serif}
@@ -20,7 +20,8 @@
   .logo{font-size:clamp(38px,8vw,66px);font-weight:1000;letter-spacing:4px;color:#79f3ae;text-shadow:0 0 25px #43d98b55}
   .sub{color:#b7c9d8;margin:7px 0 25px}
   button{border:0;border-radius:11px;padding:13px 20px;font-weight:800;font-size:15px;cursor:pointer;margin:6px;color:#07151b;background:#7df5b2}
-  button.secondary{background:#20384a;color:#fff}\n  .teamPick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0;text-align:left}.teamPick label{font-size:12px;color:#b9ccdc}.teamPick select{width:100%;margin-top:6px;padding:11px;border-radius:8px;background:#142b3d;color:#fff;border:1px solid #476176;font-size:14px}
+  button.secondary{background:#20384a;color:#fff}
+  .teamPick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0;text-align:left}.teamPick label{font-size:12px;color:#b9ccdc}.teamPick select{width:100%;margin-top:6px;padding:11px;border-radius:8px;background:#142b3d;color:#fff;border:1px solid #476176;font-size:14px}
   #instructions{display:none;text-align:left;color:#d6e4ee;line-height:1.7;margin-top:15px}
   @media(max-width:600px){#help{font-size:11px;padding:8px 10px}#score{font-size:18px}}
 </style>
@@ -36,10 +37,14 @@
 <div id="menu">
   <div class="panel">
     <div class="logo">FUTBELT</div>
-    <div class="sub">Fútbol 3D · Partido de prueba</div>
+    <div class="sub">Fútbol 3D · Elige tus equipos</div>
+    <div class="teamPick">
+      <label>Equipo local<select id="homeTeam"><option value="real">Real Madrid</option><option value="barca">FC Barcelona</option><option value="atleti">Atlético de Madrid</option><option value="city">Manchester City</option><option value="liverpool">Liverpool</option><option value="psg">PSG</option><option value="bayern">Bayern Múnich</option></select></label>
+      <label>Equipo visitante<select id="awayTeam"><option value="barca">FC Barcelona</option><option value="real">Real Madrid</option><option value="atleti">Atlético de Madrid</option><option value="city">Manchester City</option><option value="liverpool">Liverpool</option><option value="psg">PSG</option><option value="bayern">Bayern Múnich</option></select></label>
+    </div>
     <button id="play">JUGAR PARTIDO</button>
     <button class="secondary" id="showHelp">CONTROLES</button>
-    <div id="instructions">Muévete con WASD o las flechas. SHIFT: correr · C: segada · ESPACIO: chutar · E: pase al compañero mejor situado · Q: cambiar al jugador más cercano al balón. El partido es una demo local contra rivales controlados por el ordenador.</div>
+    <div id="instructions">WASD/flechas: moverse · SHIFT: correr · C: segada · ESPACIO: chutar · E: pase al compañero (acércate al balón) · Q: cambiar de jugador. Los rivales controlados por el ordenador presionan y cubren espacios.</div>
   </div>
 </div>
 <script type="importmap">
@@ -220,8 +225,24 @@ function nearestPlayer(){
  return {player:best,dist};
 }
 function kick(power,aimZ,pass=false){
- const dir=new THREE.Vector3(0,0,aimZ).addScaledVector(new THREE.Vector3(Math.sin(user.rotation.y),0,0),.22).normalize();
- ballVel.copy(dir.multiplyScalar(power));ballVel.y=pass?2.2:4.2;
+ const dir=new THREE.Vector3(Math.sin(user.rotation.y)*.25,0,aimZ).normalize();
+ ballVel.copy(dir.multiplyScalar(power));ballVel.y=pass?1.5:4.0;
+}
+function passToBestMate(){
+ let target=null,best=-1e9;
+ for(const p of teammates){const d=p.position.distanceTo(user.position);const forward=user.position.z-p.position.z;const value=forward*1.1-d*.55;if(value>best){best=value;target=p}}
+ if(target){const dir=target.position.clone().sub(ball.position);dir.y=0;dir.normalize();ballVel.copy(dir.multiplyScalar(12));ballVel.y=1.5;}
+}
+function switchPlayer(){
+ let idx=-1,best=Infinity;
+ teammates.forEach((p,i)=>{const d=p.position.distanceTo(ball.position);if(d<best){best=d;idx=i}});
+ if(idx>=0){const old=user;user=teammates[idx];teammates[idx]=old;user.userData.isUser=true;old.userData.isUser=false;showMessage('JUGADOR CAMBIADO');}
+}
+const teamStyles={real:[0xffffff,0x173b9a],barca:[0x183b83,0x8e1835],atleti:[0xe8e8e8,0xc62835],city:[0x78c9ed,0x5c6872],liverpool:[0xc92832,0xdedede],psg:[0x142d62,0xe33455],bayern:[0xd72c36,0xffffff]};
+function applyTeamStyles(){
+ const home=teamStyles[document.getElementById('homeTeam').value],away=teamStyles[document.getElementById('awayTeam').value];
+ [...teammates,user].forEach(p=>{p.userData.jersey.color.setHex(home[0]);p.userData.shorts.color.setHex(home[1])});
+ opponents.forEach(p=>{p.userData.jersey.color.setHex(away[0]);p.userData.shorts.color.setHex(away[1])});
 }
 function animatePlayer(p,move,dt){
  const d=p.userData;
