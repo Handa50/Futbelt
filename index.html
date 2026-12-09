@@ -97,7 +97,7 @@ select{width:100%;padding:14px;background:#0c1726;color:white;border:1px solid #
  <div id="score">LOCAL 0 - 0 VISITANTE</div>
  <div id="clock">00:00</div>
 </div>
-<div id="controls">WASD / FLECHAS: Mover · ESPACIO: Chutar · E: Pasar · SHIFT: Correr</div>
+<div id="controls">WASD / FLECHAS: Mover · ESPACIO: Chutar · E: Pasar · SHIFT: Sprint · C: Segada</div>
 <div id="message"></div>
 <button id="back" class="secondary" onclick="backMenu()">SALIR</button>
 
@@ -114,7 +114,10 @@ let homeColor,awayColor;
 let lastKick=0;
 let ballControlUntil=0;
 let slideTimer=0;
+let slideCooldown=0;
 let slideDirection=new THREE.Vector3();
+let sliding=false;
+let opponents=[];
  
 const game=document.getElementById('game');
 
@@ -132,7 +135,7 @@ function backMenu(){
  document.getElementById('message').textContent='';
 }
 function showInstructions(){
- alert('WASD o flechas: moverte\\nESPACIO: chutar\\nE: pasar\\nSHIFT: correr');
+ alert('WASD o flechas: moverte\\nESPACIO: chutar\\nE: pasar\\nSHIFT: sprint\\nC: segada (lanzarse al suelo)');
 }
 function colorFor(value){
  return ({white:0xf0f0f0,blue:0x168cff,red:0xe83242,redblue:0x263eaa,black:0x292d35})[value];
@@ -176,7 +179,7 @@ function createGame(){
  createGoals();
 
  player=makePlayer(homeColor,0,0,8);
- players=[player];
+ players=[player]; opponents=[];
 
  // Compañeros
  for(let i=0;i<4;i++){
@@ -232,70 +235,68 @@ function fieldLine(x,z,w,h){
  scene.add(line);
 }
 
-// Áreas grandes
+// Áreas reglamentarias: conectadas con la línea de fondo (z = +/-29)
 for(const side of [-1,1]){
- const z=side*22;
-
- fieldLine(0,z,18,.13);
- fieldLine(-9,z-side*3, .13,6);
- fieldLine(9,z-side*3,.13,6);
- fieldLine(0,z-side*6,18,.13);
-
- // Áreas pequeñas
- const smallZ=side*26;
-
- fieldLine(0,smallZ,9,.13);
- fieldLine(-4.5,smallZ-side*1.5,.13,3);
- fieldLine(4.5,smallZ-side*1.5,.13,3);
- fieldLine(0,smallZ-side*3,9,.13);
+ const goalLine=side*29;
+ // Área grande: 18 m de ancho y 16.5 m hacia el centro
+ fieldLine(0,goalLine,18,.13);
+ fieldLine(-9,side*20.75,.13,16.5);
+ fieldLine(9,side*20.75,.13,16.5);
+ fieldLine(0,side*12.5,18,.13);
+ // Área pequeña: 9 m de ancho y 5.5 m hacia el centro
+ fieldLine(0,goalLine,9,.13);
+ fieldLine(-4.5,side*26.25,.13,5.5);
+ fieldLine(4.5,side*26.25,.13,5.5);
+ fieldLine(0,side*23.5,9,.13);
+ // Punto de penalti y arco del área
+ const spot=new THREE.Mesh(new THREE.CircleGeometry(.16,16),lineMat2);
+ spot.rotation.x=-Math.PI/2; spot.position.set(0,.055,side*18); scene.add(spot);
+ const arc=new THREE.Mesh(new THREE.RingGeometry(5.8,5.95,64,1,Math.PI*.18,Math.PI*.64),lineMat2);
+ arc.rotation.x=-Math.PI/2; arc.position.set(0,.05,side*12.5); scene.add(arc);
 }
-
 }
 
 function createGoals(){
- const white=new THREE.MeshStandardMaterial({color:0xffffff});
- const netMat=new THREE.MeshBasicMaterial({
-  color:0xffffff,
-  wireframe:true,
-  transparent:true,
-  opacity:.45
- });
-
- for(const z of [-29,29]){
-  const goal=new THREE.Group();
-
-  // Postes
-  for(const x of [-3.6,3.6]){
-   const post=new THREE.Mesh(
-    new THREE.CylinderGeometry(.13,.13,3.2,12),
-    white
-   );
-   post.position.set(x,1.6,0);
-   goal.add(post);
+ const frameMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.25,metalness:.15});
+ const netMat=new THREE.LineBasicMaterial({color:0xeaf4ff,transparent:true,opacity:.75});
+ for(const side of [-1,1]){
+  const goalZ=side*29;
+  const group=new THREE.Group();
+  // Marco: dos postes y larguero claramente visibles
+  for(const x of [-3.66,3.66]){
+   const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,3.05,16),frameMat);
+   post.position.set(x,1.52,0); post.castShadow=true; group.add(post);
   }
-
-  // Larguero
-  const crossbar=new THREE.Mesh(
-   new THREE.CylinderGeometry(.13,.13,7.2,12),
-   white
-  );
-  crossbar.rotation.z=Math.PI/2;
-  crossbar.position.set(0,3.2,0);
-  goal.add(crossbar);
-
-  // Red
-  const net=new THREE.Mesh(
-   new THREE.BoxGeometry(7.2,3.1,2.5),
-   netMat
-  );
-  net.position.set(0,1.55,z<0?-1.25:1.25);
-  goal.add(net);
-
-  goal.position.z=z;
-  scene.add(goal);
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,7.45,16),frameMat);
+  bar.rotation.z=Math.PI/2; bar.position.set(0,3.04,0); bar.castShadow=true; group.add(bar);
+  // Fondo y laterales de la red, hacia fuera del campo
+  const backZ=side*2.7;
+  const corners=[
+   [[-3.66,0,0],[-3.66,3.04,0]],[[3.66,0,0],[3.66,3.04,0]],
+   [[-3.66,3.04,0],[3.66,3.04,0]],
+   [[-3.66,0,0],[-3.66,0,backZ]],[[3.66,0,0],[3.66,0,backZ]],
+   [[-3.66,3.04,0],[-3.66,3.04,backZ]],[[3.66,3.04,0],[3.66,3.04,backZ]],
+   [[-3.66,0,backZ],[3.66,0,backZ]], [[-3.66,3.04,backZ],[3.66,3.04,backZ]]
+  ];
+  for(const [a,b] of corners){
+   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]),netMat);
+   group.add(line);
+  }
+  // Cuadrícula de la red
+  for(let x=-3.3;x<=3.31;x+=.55){
+   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(x,0,backZ),new THREE.Vector3(x,3.04,backZ)
+   ]),netMat); group.add(line);
+  }
+  for(let y=.4;y<3.05;y+=.45){
+   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-3.66,y,backZ),new THREE.Vector3(3.66,y,backZ)
+   ]),netMat); group.add(line);
+  }
+  group.position.z=goalZ;
+  scene.add(group);
  }
 }
-
 function createStadium(){
  const standMat=new THREE.MeshStandardMaterial({
   color:0x172b43,roughness:.85
@@ -472,37 +473,33 @@ function animate(){
   0,
   (keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)
  );
- // SEGADA CON LA TECLA C
-if(keys['c'] && slideTimer<=0){
- slideTimer=.65;
-
- slideDirection.set(
-  Math.sin(player.rotation.y),
-  0,
-  Math.cos(player.rotation.y)
- );
-
- // Intentar recuperar el balón
- if(player.position.distanceTo(ball.position)<4){
-  const dir=slideDirection.clone();
-  ballVelocity.x=dir.x*11;
-  ballVelocity.z=dir.z*11;
-  ballControlUntil=performance.now()+700;
+ // Segada: C hace que el jugador se lance al suelo; no aumenta la velocidad normal.
+ if(slideCooldown>0) slideCooldown-=dt;
+ if(keys['c'] && slideCooldown<=0 && slideTimer<=0){
+  slideTimer=.62;
+  slideCooldown=1.25;
+  sliding=true;
+  slideDirection.set(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
  }
-}
- // Movimiento durante la segada
-if(slideTimer>0){
- slideTimer-=dt;
- player.position.addScaledVector(slideDirection,13*dt);
-}
- if(move.length()>0){
-  move.normalize();
-  const speed=keys['shift']?13:8;
-  player.position.addScaledVector(move,speed*dt);
-  player.position.x=THREE.MathUtils.clamp(player.position.x,-17,17);
-  player.position.z=THREE.MathUtils.clamp(player.position.z,-27,27);
-  player.rotation.y=Math.atan2(move.x,move.z);
+ if(slideTimer>0){
+  slideTimer=Math.max(0,slideTimer-dt);
+  const progress=slideTimer/.62;
+  player.position.addScaledVector(slideDirection,8.5*dt);
+  // Inclina y baja el cuerpo para representar la caída/deslizamiento
+  player.rotation.x=-.95*Math.sin((1-progress)*Math.PI);
+  player.position.y=-.48*Math.sin((1-progress)*Math.PI);
+  if(slideTimer===0){player.rotation.x=0;player.position.y=0;sliding=false;}
+ }else{
+  player.rotation.x=0;player.position.y=0;
+  if(move.length()>0){
+   move.normalize();
+   const speed=keys['shift']?10:6.5;
+   player.position.addScaledVector(move,speed*dt);
+   player.rotation.y=Math.atan2(move.x,move.z);
+  }
  }
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-17.5,17.5);
+ player.position.z=THREE.MathUtils.clamp(player.position.z,-27.5,27.5);
 
  // Acercar el balón al jugador al tocarlo
  const distance=player.position.distanceTo(ball.position);
@@ -512,13 +509,17 @@ const forward=new THREE.Vector3(
  Math.cos(player.rotation.y)
 );
 
-if(distance<1.8 && performance.now()>ballControlUntil){
- ball.position.x=player.position.x+forward.x*1.1;
- ball.position.z=player.position.z+forward.z*1.1;
+if(distance<1.65 && performance.now()>ballControlUntil && !sliding){
+ ball.position.x=player.position.x+forward.x*1.05;
+ ball.position.z=player.position.z+forward.z*1.05;
  ballVelocity.set(0,0,0);
-
- if(keys[' '])kick(23,forward);
- if(keys['e'])kick(13,forward);
+ if(keys[' '])kick(19,forward);
+ if(keys['e'])kick(10,forward);
+}
+// Si la segada alcanza el balón, lo despeja con fuerza moderada.
+if(sliding && distance<2.1 && performance.now()>ballControlUntil){
+ ballVelocity.set(slideDirection.x*7,2.2,slideDirection.z*7);
+ ballControlUntil=performance.now()+650;
 }
 
  // Movimiento del balón
@@ -530,29 +531,41 @@ if(distance<1.8 && performance.now()>ballControlUntil){
   ballVelocity.x*=.985;
   ballVelocity.z*=.985;
  }
- if(Math.abs(ball.position.x)>18)ballVelocity.x*=-.7;
- if(Math.abs(ball.position.z)>29){
-  if(Math.abs(ball.position.x)<3.6){
-   if(ball.position.z<0)scoreHome++;else scoreAway++;
+ // Límites laterales: rebote si sale por banda.
+ if(Math.abs(ball.position.x)>19){
+  ball.position.x=Math.sign(ball.position.x)*19;
+  ballVelocity.x*=-.65;
+ }
+ // Gol solo si el balón cruza la línea dentro de la portería y por debajo del larguero.
+ if(ball.position.z>29.15 || ball.position.z< -29.15){
+  const insideMouth=Math.abs(ball.position.x)<3.55 && ball.position.y<3.0;
+  if(insideMouth){
+   if(ball.position.z>0)scoreAway++; else scoreHome++;
    updateScore();
    document.getElementById('message').textContent='¡GOOOOOOL!';
    setTimeout(()=>document.getElementById('message').textContent='',1300);
    ball.position.set(0,.5,0);ballVelocity.set(0,0,0);
-  }else ballVelocity.z*=-.7;
+   player.position.set(0,0,8);
+  }else{
+   ball.position.z=Math.sign(ball.position.z)*29.1;
+   ballVelocity.z*=-.65;
+  }
  }
 
- // Rivales persiguen el balón
- scene.children.forEach(obj=>{
-  if(obj.userData.opponent){
-   const dx=ball.position.x-obj.position.x;
-   const dz=ball.position.z-obj.position.z;
-   const len=Math.hypot(dx,dz)||1;
-   obj.position.x+=dx/len*3*dt;
-   obj.position.z+=dz/len*3*dt;
-   if(len<1.5){
-    ballVelocity.x=dx/len*8;
-    ballVelocity.z=dz/len*8;
-   }
+ // Rivales se colocan y presionan el balón.
+ opponents.forEach((op,i)=>{
+  const dx=ball.position.x-op.position.x;
+  const dz=ball.position.z-op.position.z;
+  const len=Math.hypot(dx,dz)||1;
+  const speed=len<2?0:3.2;
+  op.position.x+=dx/len*speed*dt;
+  op.position.z+=dz/len*speed*dt;
+  if(len<1.35 && performance.now()>ballControlUntil){
+   const away=new THREE.Vector3(dx,0,dz).normalize();
+   ballVelocity.x=-away.x*6;
+   ballVelocity.z=-away.z*6;
+   ballVelocity.y=1.4;
+   ballControlUntil=performance.now()+450;
   }
  });
 
@@ -592,7 +605,7 @@ camera.lookAt(
 const originalMakePlayer=makePlayer;
 makePlayer=function(color,x,y,z){
  const p=originalMakePlayer(color,x,y,z);
- if(color===awayColor)p.userData.opponent=true;
+ if(color===awayColor){p.userData.opponent=true;opponents.push(p);}
  return p;
 };
 
