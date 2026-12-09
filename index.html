@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FUTBELT</title>
+<style>
+body {
+    margin: 0;
+    background: #101820;
+    color: white;
+    font-family: Arial;
+    text-align: center;
+}
+h1 {
+    font-size: 45px;
+    color: #53f29a;
+}
+#juego {
+    width: 100%;
+    height: 75vh;
+    display: block;
+}
+</style>
+</head>
+<body>
+
+<h1>⚽ FUTBELT</h1>
+<p>¡Bienvenido al fútbol 3D!</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+const camera = new THREE.PerspectiveCamera(
+    60, window.innerWidth / (window.innerHeight * 0.75), 0.1, 1000
+);
+camera.position.set(0, 15, 24);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight * 0.75);
+document.body.appendChild(renderer.domElement);
+renderer.domElement.id = "juego";
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+
+const light = new THREE.DirectionalLight(0xffffff, 2);
+light.position.set(10, 20, 10);
+scene.add(light);
+
+// Césped
+const grass = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 45),
+    new THREE.MeshStandardMaterial({color:0x168a35})
+);
+grass.rotation.x = -Math.PI/2;
+scene.add(grass);
+
+// Líneas del campo
+function line(x1,z1,x2,z2) {
+    const points = [
+        new THREE.Vector3(x1,0.04,z1),
+        new THREE.Vector3(x2,0.04,z2)
+    ];
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    scene.add(new THREE.Line(
+        geometry,
+        new THREE.LineBasicMaterial({color:0xffffff})
+    ));
+}
+
+line(-15,-22.5,15,-22.5);
+line(-15,22.5,15,22.5);
+line(-15,-22.5,-15,22.5);
+line(15,-22.5,15,22.5);
+line(-15,0,15,0);
+
+// Círculo central
+const circle = new THREE.Mesh(
+    new THREE.RingGeometry(4.8,5,64),
+    new THREE.MeshBasicMaterial({color:0xffffff, side:THREE.DoubleSide})
+);
+circle.rotation.x = -Math.PI/2;
+circle.position.y = 0.05;
+scene.add(circle);
+
+// Balón
+const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.7,32,32),
+    new THREE.MeshStandardMaterial({color:0xffffff})
+);
+ball.position.set(0,0.7,0);
+scene.add(ball);
+
+// Jugador
+const player = new THREE.Group();
+
+const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55,0.65,2,16),
+    new THREE.MeshStandardMaterial({color:0x185adb})
+);
+body.position.y = 1.5;
+player.add(body);
+
+const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55,24,24),
+    new THREE.MeshStandardMaterial({color:0xffcc99})
+);
+head.position.y = 2.85;
+player.add(head);
+
+player.position.set(0,0,7);
+scene.add(player);
+
+// Controles
+const keys = {};
+window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    if(keys["w"] || keys["arrowup"]) player.position.z -= 0.15;
+    if(keys["s"] || keys["arrowdown"]) player.position.z += 0.15;
+    if(keys["a"] || keys["arrowleft"]) player.position.x -= 0.15;
+    if(keys["d"] || keys["arrowright"]) player.position.x += 0.15;
+
+    player.position.x = Math.max(-14,Math.min(14,player.position.x));
+    player.position.z = Math.max(-21,Math.min(21,player.position.z));
+
+    renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth/(window.innerHeight*0.75);
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight*0.75);
+});
+</script>
+
+</body>
+</html>
