@@ -104,9 +104,6 @@ select{width:100%;padding:14px;background:#0c1726;color:white;border:1px solid #
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-window.addEventListener('DOMContentLoaded',()=>{
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
 let scene,camera,renderer,clock;
 let player,ball,players=[];
 let scoreHome=0,scoreAway=0,seconds=0;
@@ -251,6 +248,8 @@ for(const side of [-1,1]){
  fieldLine(-4.5,smallZ-side*1.5,.13,3);
  fieldLine(4.5,smallZ-side*1.5,.13,3);
  fieldLine(0,smallZ-side*3,9,.13);
+}
+
 }
 
 function createGoals(){
