@@ -104,6 +104,9 @@ select{width:100%;padding:14px;background:#0c1726;color:white;border:1px solid #
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
+window.addEventListener('DOMContentLoaded',()=>{
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
 let scene,camera,renderer,clock;
 let player,ball,players=[];
 let scoreHome=0,scoreAway=0,seconds=0;
@@ -611,6 +614,7 @@ window.addEventListener('resize',()=>{
   renderer.setSize(innerWidth,innerHeight);
  }
 });
+
 </script>
 </body>
 </html>
