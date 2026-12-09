@@ -33,9 +33,9 @@
 <div id="hud">
   <div id="score">AZUL 0 — 0 ROJO<div id="clock">00:00</div></div>
   <div id="topright">FUTBELT 3D · MODO CARRERA</div>
-  <div id="bottomHud">⚡ ENERGÍA <span id="staminaText">100%</span><div id="staminaTrack"><div id="stamina"></div></div><div style="margin-top:7px;color:#9eb4c6">SHIFT para sprintar</div></div>
+  <div id="bottomHud">⚡ ENERGÍA <span id="staminaText">100%</span><div id="staminaTrack"><div id="stamina"></div></div><div style="margin-top:7px;color:#9eb4c6">SHIFT para sprintar · C para segar</div></div>
   <div id="message"></div>
-  <div id="help"><b>CONTROLES</b><br>WASD / Flechas: moverse<br>SHIFT: correr · C: segada<br>ESPACIO: chutar · E: pase<br>Q: cambiar jugador<br>Ratón: mover cámara · R: reiniciar</div>
+  <div id="help"><b>CONTROLES</b><br>WASD / Flechas: moverse<br>SHIFT: sprint · C: segada<br>ESPACIO: chutar · E: pase<br>Q: cambiar jugador<br>Ratón: orientar jugador · R: reiniciar</div>
 </div>
 <div id="menu">
   <div class="panel">
@@ -194,14 +194,14 @@ function makePlayer(color,shortColor,isUser=false){
  root.userData={legs,arms:root.userData.arms||[],isUser,sliding:0,stun:0,jersey,shorts};
  return root;
 }
-let user=makePlayer(0x1686e8,0x102e58,true);user.position.set(0,0,13);
+let user=makePlayer(0x1686e8,0x102e58,true);user.position.set(0,0,10);user.rotation.y=Math.PI;
 const teammates=[makePlayer(0x1686e8,0x102e58),makePlayer(0x1686e8,0x102e58),makePlayer(0x1686e8,0x102e58)];
 const opponents=[makePlayer(0xe44747,0x701f2a),makePlayer(0xe44747,0x701f2a),makePlayer(0xe44747,0x701f2a),makePlayer(0xe44747,0x701f2a)];
 teammates[0].position.set(-9,0,8);teammates[1].position.set(8,0,4);teammates[2].position.set(0,0,-8);
 opponents[0].position.set(-8,0,-8);opponents[1].position.set(8,0,-11);opponents[2].position.set(0,0,-18);opponents[3].position.set(10,0,2);
 // Plantillas ampliadas: 11 jugadores por equipo (incluido el jugador controlado).
-const homeFormation=[[-14,18],[-5,20],[5,20],[14,18],[-12,8],[0,10],[12,8],[-7,-2],[7,-2],[0,-12]];
-const awayFormation=[[-14,-18],[-5,-20],[5,-20],[14,-18],[-12,-8],[0,-10],[12,-8],[-7,2],[7,2],[0,12],[0,-25]];
+const homeFormation=[[0,24],[-13,17],[-4,19],[4,19],[13,17],[-11,7],[0,9],[11,7],[-6,-5],[6,-5]];
+const awayFormation=[[-13,-17],[-4,-19],[4,-19],[13,-17],[-11,-7],[0,-9],[11,-7],[-7,5],[7,5],[0,11],[0,-24]];
 while(teammates.length<10){const p=makePlayer(0x1686e8,0x102e58);teammates.push(p);}
 while(opponents.length<11){const p=makePlayer(0xe44747,0x701f2a);opponents.push(p);}
 teammates.forEach((p,i)=>{const q=homeFormation[i];p.position.set(q[0],0,q[1]);});
@@ -225,7 +225,7 @@ addEventListener('keyup',e=>keys[e.code]=false);
 function showMessage(t){messageEl.textContent=t;messageEl.style.opacity=1;messageTimer=1.8}
 function updateScore(){const names={real:'REAL MADRID',barca:'BARÇA',atleti:'ATLÉTICO',city:'MAN CITY',liverpool:'LIVERPOOL',psg:'PSG',bayern:'BAYERN'};const h=names[document.getElementById('homeTeam').value]||'LOCAL',a=names[document.getElementById('awayTeam').value]||'VISITANTE';scoreEl.innerHTML=`${h} ${scoreBlue} — ${scoreRed} ${a}<div id="clock">${clockEl.textContent}</div>`}
 function resetPositions(){
- user.position.set(0,0,13);user.rotation.set(0,Math.PI,0);user.userData.sliding=0;
+ user.position.set(0,0,10);user.rotation.set(0,Math.PI,0);user.userData.sliding=0;
  teammates.forEach((p,i)=>{const q=homeFormation[i];p.position.set(q[0],0,q[1]);p.rotation.set(0,0,0);p.userData.sliding=0;});
  opponents.forEach((p,i)=>{const q=awayFormation[i];p.position.set(q[0],0,q[1]);p.rotation.set(0,0,0);p.userData.sliding=0;});
  ball.position.set(0,.33,10);ballVel.set(0,0,0);
@@ -237,7 +237,7 @@ function nearestPlayer(){
 }
 function kick(power,aimZ,pass=false){
  const dir=new THREE.Vector3(Math.sin(user.rotation.y),0,Math.cos(user.rotation.y)).normalize();
- ballVel.copy(dir.multiplyScalar(power));ballVel.y=pass?1.5:4.0;
+ ballVel.copy(dir.multiplyScalar(power));ballVel.y=pass?1.15:2.6;
 }
 function passToBestMate(){
  let target=null,best=-1e9;
@@ -341,7 +341,7 @@ function update(dt){
 }
 function loop(now){const dt=Math.min((now-lastTime)/1000,.033);lastTime=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-document.getElementById('play').addEventListener('click',()=>{applyTeamStyles();updateScore();document.getElementById('menu').style.display='none';playing=true;showMessage('¡QUE EMPIECE EL PARTIDO!')});
+document.getElementById('play').addEventListener('click',()=>{applyTeamStyles();updateScore();document.getElementById('menu').style.display='none';user.rotation.y=Math.PI;playing=true;showMessage('¡QUE EMPIECE EL PARTIDO!')});
 document.getElementById('showHelp').addEventListener('click',()=>{const el=document.getElementById('instructions');el.style.display=el.style.display==='block'?'none':'block'});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
