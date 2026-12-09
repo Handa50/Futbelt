@@ -3,35 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FUTBELT 2.0</title>
+<title>FUTBELT 3.0</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#07111d;color:white;font-family:Arial,sans-serif;overflow:hidden}
+body{margin:0;background:#07111d;color:white;font-family:Arial;overflow:hidden}
 #menu{
 position:fixed;inset:0;z-index:10;
-background:linear-gradient(110deg,#07111df5,#102c39d9),
-linear-gradient(#000,#000);
-display:flex;flex-direction:column;justify-content:center;
-padding:8%; 
+background:linear-gradient(120deg,#07111d,#173347);
+display:flex;flex-direction:column;align-items:center;
+justify-content:center;text-align:center;padding:20px;
 }
 .logo{font-size:65px;font-weight:1000;font-style:italic;color:#50f59a}
 .logo span{color:white}
-.subtitle{letter-spacing:5px;color:#a6b8c5;margin-top:-30px}
-.buttons{display:flex;gap:15px;margin-top:45px;flex-wrap:wrap}
-button{
-border:0;padding:17px 35px;font-size:17px;font-weight:bold;
-cursor:pointer;background:#50f59a;color:#07111d;
-border-radius:5px;transition:.2s
+.subtitle{letter-spacing:5px;color:#a6b8c5}
+.selection{display:flex;gap:25px;flex-wrap:wrap;justify-content:center;margin:25px}
+.team-box{background:#14283a;padding:20px;border-radius:12px;width:230px}
+select{
+width:100%;padding:13px;border:0;border-radius:6px;
+background:#263e52;color:white;font-size:16px;margin-top:12px;
 }
-button:hover{transform:scale(1.05);background:white}
-.secondary{background:#263b4b;color:white}
-#hud{display:none;position:fixed;top:15px;left:0;width:100%;z-index:5;text-align:center;pointer-events:none}
-#score{font-size:30px;font-weight:900;background:#07111ddd;display:inline-block;padding:12px 30px;border-radius:8px}
-#clock{font-size:17px;margin-top:5px;color:#50f59a}
-#controls{position:fixed;bottom:15px;left:15px;background:#07111dcc;padding:12px;border-radius:8px;display:none;font-size:13px;line-height:1.8}
-#message{position:fixed;top:35%;width:100%;text-align:center;font-size:40px;font-weight:900;pointer-events:none}
+button{
+border:0;padding:16px 35px;font-size:17px;font-weight:bold;
+cursor:pointer;background:#50f59a;color:#07111d;border-radius:6px;
+}
+button:hover{background:white}
+#hud{display:none;position:fixed;top:15px;width:100%;text-align:center;z-index:5;pointer-events:none}
+#score{font-size:27px;font-weight:bold;background:#07111ddd;display:inline-block;padding:12px 25px;border-radius:8px}
+#clock{margin-top:5px;color:#50f59a}
+#controls{display:none;position:fixed;bottom:15px;left:15px;background:#07111ddd;padding:12px;border-radius:8px;font-size:13px;line-height:1.8}
 canvas{display:block}
 </style>
 </head>
@@ -41,32 +42,64 @@ canvas{display:block}
 <div id="menu">
 <div class="logo">FUT<span>BELT</span></div>
 <p class="subtitle">THE FOOTBALL EXPERIENCE</p>
-<h2>EL FÚTBOL ESTÁ EN TUS MANOS</h2>
-<p>Prepárate para jugar. Demuestra quién manda en el campo.</p>
-<div class="buttons">
-<button onclick="startGame()">⚽ JUGAR PARTIDO</button>
-<button class="secondary" onclick="alert('¡Próximamente: selección de equipos!')">EQUIPOS</button>
-<button class="secondary" onclick="alert('¡Próximamente: torneos!')">TORNEOS</button>
+<h2>🏆 ELIGE TUS EQUIPOS</h2>
+
+<div class="selection">
+<div class="team-box">
+<h3>🔵 TU EQUIPO</h3>
+<select id="team1">
+<option value="Real Madrid">Real Madrid</option>
+<option value="FC Barcelona">FC Barcelona</option>
+<option value="Atlético de Madrid">Atlético de Madrid</option>
+<option value="Manchester City">Manchester City</option>
+<option value="Liverpool">Liverpool</option>
+<option value="PSG">PSG</option>
+<option value="Bayern Múnich">Bayern Múnich</option>
+</select>
 </div>
-<p style="color:#8295a5;margin-top:50px">FUTBELT 2.0 · FOOTBALL GAME</p>
+
+<div class="team-box">
+<h3>🔴 EQUIPO RIVAL</h3>
+<select id="team2">
+<option value="FC Barcelona">FC Barcelona</option>
+<option value="Real Madrid">Real Madrid</option>
+<option value="Atlético de Madrid">Atlético de Madrid</option>
+<option value="Manchester City">Manchester City</option>
+<option value="Liverpool">Liverpool</option>
+<option value="PSG">PSG</option>
+<option value="Bayern Múnich">Bayern Múnich</option>
+</select>
+</div>
+</div>
+
+<button onclick="startGame()">⚽ JUGAR PARTIDO</button>
+<p style="color:#91a6b6;margin-top:30px">FUTBELT 3.0 · FOOTBALL GAME</p>
 </div>
 
 <div id="hud">
-<div id="score">🔵 0 - 0 🔴</div>
+<div id="score">LOCAL 0 - 0 VISITANTE</div>
 <div id="clock">00:00</div>
 </div>
 
 <div id="controls">
 <b>CONTROLES</b><br>
-WASD / Flechas: Moverse<br>
-ESPACIO: Chutar<br>
-E: Pasar<br>
-SHIFT: Correr
+WASD / Flechas: moverse<br>
+ESPACIO: chutar<br>
+E: pasar<br>
+SHIFT: correr
 </div>
 
-<div id="message"></div>
-
 <script>
+const teams={
+"Real Madrid":0xffffff,
+"FC Barcelona":0x1645a8,
+"Atlético de Madrid":0xd92332,
+"Manchester City":0x55b9e9,
+"Liverpool":0xc8102e,
+"PSG":0x18366b,
+"Bayern Múnich":0xd71920
+};
+
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87b8d5);
 scene.fog=new THREE.Fog(0x87b8d5,100,190);
@@ -77,13 +110,11 @@ camera.position.set(0,30,38);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x405040,2));
-const sun=new THREE.DirectionalLight(0xffffff,2.5);
+const sun=new THREE.DirectionalLight(0xffffff,2);
 sun.position.set(-25,50,25);
-sun.castShadow=true;
 scene.add(sun);
 
 // CAMPO
@@ -92,21 +123,18 @@ new THREE.PlaneGeometry(68,100),
 new THREE.MeshStandardMaterial({color:0x16833a})
 );
 grass.rotation.x=-Math.PI/2;
-grass.receiveShadow=true;
 scene.add(grass);
 
-// FRANJAS
 for(let i=0;i<10;i++){
 const stripe=new THREE.Mesh(
 new THREE.PlaneGeometry(68,10),
 new THREE.MeshBasicMaterial({color:i%2?0x16833a:0x1b9141})
 );
 stripe.rotation.x=-Math.PI/2;
-stripe.position.set(0,.015,-45+i*10);
+stripe.position.set(0,.02,-45+i*10);
 scene.add(stripe);
 }
 
-// LÍNEAS
 function line(x1,z1,x2,z2){
 const g=new THREE.BufferGeometry().setFromPoints([
 new THREE.Vector3(x1,.06,z1),
@@ -114,13 +142,13 @@ new THREE.Vector3(x2,.06,z2)
 ]);
 scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffffff})));
 }
+
 line(-34,-50,34,-50);
 line(-34,50,34,50);
 line(-34,-50,-34,50);
 line(34,-50,34,50);
 line(-34,0,34,0);
 
-// CÍRCULO CENTRAL
 const circle=new THREE.Mesh(
 new THREE.RingGeometry(9.8,10,64),
 new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide})
@@ -139,7 +167,7 @@ line(x+w/2,z-d/2,x+w/2,z+d/2);
 boxLine(0,-40,40,20);
 boxLine(0,40,40,20);
 
-// ESTADIO
+// GRADAS
 function stand(x,y,z,w,h,d){
 const s=new THREE.Mesh(
 new THREE.BoxGeometry(w,h,d),
@@ -170,12 +198,12 @@ goal(50);
 // JUGADORES
 function createPlayer(color,x,z){
 const group=new THREE.Group();
+
 const shirt=new THREE.Mesh(
 new THREE.CylinderGeometry(.8,1,2.1,16),
 new THREE.MeshStandardMaterial({color})
 );
 shirt.position.y=1.8;
-shirt.castShadow=true;
 group.add(shirt);
 
 const head=new THREE.Mesh(
@@ -197,26 +225,25 @@ scene.add(group);
 return group;
 }
 
-// EQUIPO AZUL Y ROJO
-const blue=[];
-const red=[];
+let blue=[],red=[];
+let player;
+let team1="Real Madrid",team2="FC Barcelona";
 
 const formation=[
 [0,0],[-13,-12],[13,-12],[-22,-24],[0,-25],[22,-24],
 [-14,-35],[14,-35],[-8,-43],[8,-43],[0,-46]
 ];
 
-const redFormation=[
-[0,-20],[-13,-7],[13,-7],[-22,5],[0,5],[22,5],
-[-14,20],[14,20],[-8,33],[8,33],[0,45]
-];
-
+function createTeams(){
+blue=[];red=[];
 formation.forEach((p,i)=>{
-blue.push(createPlayer(0x1767ed,p[0],p[1]+22));
+blue.push(createPlayer(teams[team1],p[0],p[1]+22));
 });
-redFormation.forEach(p=>{
-red.push(createPlayer(0xe52e42,p[0],p[1]));
+formation.forEach((p,i)=>{
+red.push(createPlayer(teams[team2],p[0],-p[1]-22));
 });
+player=blue[0];
+}
 
 // BALÓN
 const ball=new THREE.Mesh(
@@ -226,15 +253,10 @@ new THREE.MeshStandardMaterial({color:0xffffff})
 ball.position.set(0,.8,0);
 scene.add(ball);
 
+let scoreBlue=0,scoreRed=0,seconds=0;
+let active=false,lastTime=Date.now(),lastKick=0;
 const ballVelocity=new THREE.Vector3();
 const keys={};
-let active=false;
-let scoreBlue=0,scoreRed=0;
-let seconds=0;
-let lastTime=Date.now();
-let lastKick=0;
-
-const player=blue[0];
 
 window.addEventListener("keydown",e=>{
 keys[e.key.toLowerCase()]=true;
@@ -247,9 +269,7 @@ function shoot(pass){
 if(!active)return;
 if(player.position.distanceTo(ball.position)<4&&Date.now()-lastKick>400){
 const direction=new THREE.Vector3(
-player.position.x-ball.position.x,
-0,
--1
+player.position.x-ball.position.x,0,-1
 ).normalize();
 ballVelocity.copy(direction.multiplyScalar(pass?1.1:1.8));
 lastKick=Date.now();
@@ -263,13 +283,26 @@ player.position.set(0,0,22);
 }
 
 function updateScore(){
-document.getElementById("score").innerText="🔵 "+scoreBlue+" - "+scoreRed+" 🔴";
+document.getElementById("score").innerText=
+team1+" "+scoreBlue+" - "+scoreRed+" "+team2;
 }
 
 function startGame(){
+team1=document.getElementById("team1").value;
+team2=document.getElementById("team2").value;
+
+if(team1===team2){
+alert("¡Elige dos equipos diferentes!");
+return;
+}
+
+createTeams();
+updateScore();
+
 document.getElementById("menu").style.display="none";
 document.getElementById("hud").style.display="block";
 document.getElementById("controls").style.display="block";
+
 active=true;
 lastTime=Date.now();
 }
@@ -278,8 +311,8 @@ function animate(){
 requestAnimationFrame(animate);
 
 if(active){
-// MOVIMIENTO
-let speed=keys.shift?0.34:0.22;
+let speed=keys.shift?.34:.22;
+
 if(keys.w||keys.arrowup)player.position.z-=speed;
 if(keys.s||keys.arrowdown)player.position.z+=speed;
 if(keys.a||keys.arrowleft)player.position.x-=speed;
@@ -288,50 +321,28 @@ if(keys.d||keys.arrowright)player.position.x+=speed;
 player.position.x=THREE.MathUtils.clamp(player.position.x,-32,32);
 player.position.z=THREE.MathUtils.clamp(player.position.z,-48,48);
 
-// JUGADORES RIVALES
+// RIVAL
 red.forEach((p,i)=>{
-const target=i===0?ball.position:new THREE.Vector3(
-formation[i][0],0,formation[i][1]
-);
 if(i===0){
-p.position.x+=(target.x-p.position.x)*.012;
-p.position.z+=(target.z-p.position.z)*.012;
-}else{
-p.position.x+=(target.x-p.position.x)*.003;
-p.position.z+=(target.z-p.position.z)*.003;
-}
-});
-
-// COMPAÑEROS
-blue.forEach((p,i)=>{
-if(i>0){
-const tx=formation[i][0];
-const tz=formation[i][1]+22;
-p.position.x+=(tx-p.position.x)*.003;
-p.position.z+=(tz-p.position.z)*.003;
+p.position.x+=(ball.position.x-p.position.x)*.012;
+p.position.z+=(ball.position.z-p.position.z)*.012;
 }
 });
 
 // BALÓN
 ball.position.add(ballVelocity);
 ballVelocity.multiplyScalar(.987);
-ball.position.y=.8+Math.abs(Math.sin(Date.now()*.012))*0.15;
+ball.position.y=.8+Math.abs(Math.sin(Date.now()*.012))*.15;
 
 // GOLES
 if(Math.abs(ball.position.x)<4){
-if(ball.position.z<-51){
-scoreBlue++;updateScore();resetBall();
-}
-if(ball.position.z>51){
-scoreRed++;updateScore();resetBall();
-}
+if(ball.position.z<-51){scoreBlue++;updateScore();resetBall()}
+if(ball.position.z>51){scoreRed++;updateScore();resetBall()}
 }
 
-// LÍMITES
 if(Math.abs(ball.position.x)>33)ballVelocity.x*=-.7;
 if(Math.abs(ball.position.z)>52)ballVelocity.z*=-.7;
 
-// ACERCAR BALÓN
 if(player.position.distanceTo(ball.position)<1.8&&ballVelocity.length()<.1){
 ball.position.x+=(player.position.x-ball.position.x)*.04;
 ball.position.z+=(player.position.z-ball.position.z)*.04;
@@ -342,7 +353,7 @@ camera.position.x+=(player.position.x-camera.position.x)*.04;
 camera.position.z+=(player.position.z+28-camera.position.z)*.04;
 camera.lookAt(player.position.x,0,player.position.z-8);
 
-// CRONÓMETRO
+// TIEMPO
 if(Date.now()-lastTime>1000){
 seconds++;
 lastTime=Date.now();
