@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FUTBELT 3D — Partido</title>
+<title>FUTBELT</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;overflow:hidden;background:#07111d;color:white;font-family:Arial,Helvetica,sans-serif}
@@ -16,11 +16,11 @@
   #message{position:absolute;top:23%;left:50%;transform:translateX(-50%);font-size:34px;font-weight:900;text-shadow:0 4px 14px #000;opacity:0;transition:opacity .2s}
   #topright{position:absolute;right:16px;top:18px;background:#081522c9;padding:9px 12px;border-radius:9px;font-size:12px;color:#c7d8e6}
   #menu{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,#061321eF,#0a2b36dd),radial-gradient(circle at 50% 30%,#237b62,#07111d)}
-  .panel{width:min(560px,92vw);padding:34px;background:#091827ed;border:1px solid #ffffff2b;border-radius:22px;text-align:center;box-shadow:0 25px 90px #0009}
+  .panel{width:min(620px,94vw);padding:34px;background:#091827ed;border:1px solid #ffffff2b;border-radius:22px;text-align:center;box-shadow:0 25px 90px #0009}
   .logo{font-size:clamp(38px,8vw,66px);font-weight:1000;letter-spacing:4px;color:#79f3ae;text-shadow:0 0 25px #43d98b55}
   .sub{color:#b7c9d8;margin:7px 0 25px}
   button{border:0;border-radius:11px;padding:13px 20px;font-weight:800;font-size:15px;cursor:pointer;margin:6px;color:#07151b;background:#7df5b2}
-  button.secondary{background:#20384a;color:#fff}
+  button.secondary{background:#20384a;color:#fff}\n  .teamPick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0;text-align:left}.teamPick label{font-size:12px;color:#b9ccdc}.teamPick select{width:100%;margin-top:6px;padding:11px;border-radius:8px;background:#142b3d;color:#fff;border:1px solid #476176;font-size:14px}
   #instructions{display:none;text-align:left;color:#d6e4ee;line-height:1.7;margin-top:15px}
   @media(max-width:600px){#help{font-size:11px;padding:8px 10px}#score{font-size:18px}}
 </style>
@@ -31,7 +31,7 @@
   <div id="score">AZUL 0 — 0 ROJO<div id="clock">00:00</div></div>
   <div id="topright">FUTBELT 3D · DEMO</div>
   <div id="message"></div>
-  <div id="help"><b>CONTROLES</b><br>WASD / Flechas: moverse<br>SHIFT: correr · C: segada<br>ESPACIO: chutar · E: pase<br>Ratón: mover cámara · R: reiniciar</div>
+  <div id="help"><b>CONTROLES</b><br>WASD / Flechas: moverse<br>SHIFT: correr · C: segada<br>ESPACIO: chutar · E: pase<br>Q: cambiar jugador<br>Ratón: mover cámara · R: reiniciar</div>
 </div>
 <div id="menu">
   <div class="panel">
@@ -39,7 +39,7 @@
     <div class="sub">Fútbol 3D · Partido de prueba</div>
     <button id="play">JUGAR PARTIDO</button>
     <button class="secondary" id="showHelp">CONTROLES</button>
-    <div id="instructions">Muévete con WASD o las flechas. Mantén SHIFT para correr. Pulsa C para hacer una entrada deslizante. ESPACIO chuta hacia la portería rival y E realiza un pase al compañero. El partido es una demo local contra rivales controlados por el ordenador.</div>
+    <div id="instructions">Muévete con WASD o las flechas. SHIFT: correr · C: segada · ESPACIO: chutar · E: pase al compañero mejor situado · Q: cambiar al jugador más cercano al balón. El partido es una demo local contra rivales controlados por el ordenador.</div>
   </div>
 </div>
 <script type="importmap">
@@ -183,10 +183,10 @@ function makePlayer(color,shortColor,isUser=false){
   const hand=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),skinMat);hand.position.y=-.49;arm.add(hand);
   if(!root.userData.arms)root.userData.arms=[];root.userData.arms.push({arm,side});
  }
- root.userData={...(root.userData||{}),legs,arms:root.userData.arms||[],isUser,sliding:0,stun:0};
+ root.userData={legs,arms:root.userData.arms||[],isUser,sliding:0,stun:0,jersey,shorts};
  return root;
 }
-const user=makePlayer(0x1686e8,0x102e58,true);user.position.set(0,0,13);
+let user=makePlayer(0x1686e8,0x102e58,true);user.position.set(0,0,13);
 const teammates=[makePlayer(0x1686e8,0x102e58),makePlayer(0x1686e8,0x102e58),makePlayer(0x1686e8,0x102e58)];
 const opponents=[makePlayer(0xe44747,0x701f2a),makePlayer(0xe44747,0x701f2a),makePlayer(0xe44747,0x701f2a),makePlayer(0xe44747,0x701f2a)];
 teammates[0].position.set(-9,0,8);teammates[1].position.set(8,0,4);teammates[2].position.set(0,0,-8);
@@ -258,20 +258,32 @@ function update(dt){
  user.position.x=THREE.MathUtils.clamp(user.position.x,-halfW+1,halfW-1);
  user.position.z=THREE.MathUtils.clamp(user.position.z,-halfL+1,halfL-1);
  if(keys.Space){if(!keys._space){const d=user.position.distanceTo(ball.position);if(d<2.1){kick(17,-1,false)}keys._space=true}}else keys._space=false;
- if(keys.KeyE){if(!keys._pass){const d=user.position.distanceTo(ball.position);if(d<2.1)kick(10,-1,true);keys._pass=true}}else keys._pass=false;
+ if(keys.KeyE){if(!keys._pass){const d=user.position.distanceTo(ball.position);if(d<2.3)passToBestMate();keys._pass=true}}else keys._pass=false;
+ if(keys.KeyQ){if(!keys._switch){switchPlayer();keys._switch=true}}else keys._switch=false;
  if(keys.KeyR){scoreBlue=0;scoreRed=0;elapsed=0;resetPositions();updateScore();keys.KeyR=false}
  // Slide can contact the ball and knock it away in the direction of the tackle.
  if(user.userData.sliding>0&&user.position.distanceTo(ball.position)<1.5){ballVel.set(user.userData.slideDir.x*10,2,user.userData.slideDir.z*10)}
  // AI: red players close down the ball; blue teammates spread and support.
  opponents.forEach((p,i)=>{
-  const target=i===0||i===1?ball.position:new THREE.Vector3((i%2?8:-8),0,THREE.MathUtils.clamp(ball.position.z-4,-20,18));
-  moveToward(p,target,i<2?3.5:2.4,dt);
-  if(p.position.distanceTo(ball.position)<1.15&&ball.position.z> -halfL+2){ballVel.x+=(ball.position.x-p.position.x)*3*dt;ballVel.z+=5*dt}
+  // Two defenders press the ball carrier; the others cover passing lanes.
+  const target=(i<2||ball.position.z<-8)?ball.position:
+    new THREE.Vector3(THREE.MathUtils.clamp(ball.position.x+(i%2?5:-5),-13,13),0,THREE.MathUtils.clamp(ball.position.z+6,-21,20));
+  moveToward(p,target,i<2?4.7:3.4,dt);
+  const d=p.position.distanceTo(ball.position);
+  if(d<1.25){
+    if(ball.position.z>0){const aim=new THREE.Vector3(-ball.position.x*.35,0,1).normalize();ballVel.x+=aim.x*8*dt;ballVel.z+=aim.z*8*dt}
+    else {const aim=new THREE.Vector3(-ball.position.x*.12,0,1).normalize();ballVel.x+=aim.x*4*dt;ballVel.z+=aim.z*4*dt}
+  }
  });
  teammates.forEach((p,i)=>{
-  const target=new THREE.Vector3(user.position.x+(i%2?6:-6),0,user.position.z+(i===2?-8:3));
-  moveToward(p,target,2.3,dt);
-  if(p.position.distanceTo(ball.position)<1.3&&ball.position.z<0){ballVel.z-=3*dt}
+  // Teammates spread out instead of standing in a line, and support the attack.
+  const lane=i%2?8:-8;
+  const target=new THREE.Vector3(THREE.MathUtils.clamp(ball.position.x+lane,-13,13),0,
+    THREE.MathUtils.clamp(ball.position.z+(i===2?-9:5),-22,22));
+  moveToward(p,target,3.0,dt);
+  if(p.position.distanceTo(ball.position)<1.25&&ball.position.z< -1){
+    ballVel.x+=(0-ball.position.x)*.5*dt;ballVel.z-=5*dt;
+  }
  });
  // Ball motion, ground friction, bounce and pitch boundaries.
  ballVel.y-=9.8*dt;
@@ -295,7 +307,7 @@ function update(dt){
 }
 function loop(now){const dt=Math.min((now-lastTime)/1000,.033);lastTime=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-document.getElementById('play').addEventListener('click',()=>{document.getElementById('menu').style.display='none';playing=true;showMessage('¡QUE EMPIECE EL PARTIDO!')});
+document.getElementById('play').addEventListener('click',()=>{applyTeamStyles();document.getElementById('menu').style.display='none';playing=true;showMessage('¡QUE EMPIECE EL PARTIDO!')});
 document.getElementById('showHelp').addEventListener('click',()=>{const el=document.getElementById('instructions');el.style.display=el.style.display==='block'?'none':'block'});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
