@@ -146,7 +146,7 @@ function createFootballer(colors,isKeeper=false){
   arms.push({arm,side});
  }
  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
- root.userData={legs,arms,isKeeper,role:'',baseX:0,baseZ:0,team:0,number:0,sliding:0,animOffset:Math.random()*6};
+ root.userData={legs,arms,isKeeper,role:'',baseX:0,baseZ:0,team:0,number:0,sliding:0,slideDir:new THREE.Vector3(),animOffset:Math.random()*6,velocity:new THREE.Vector3(),gaitPhase:Math.random()*6,bodyBob:0};
  scene.add(root);return root;
 }
 const FORM=[
@@ -224,17 +224,43 @@ function closest(arr,pos,excludeKeeper=true){
 }
 function attackSign(team){return team===0?(half===1?-1:1):(half===1?1:-1)}
 function teamHasBall(){return ball.position.z<0?0:1}
-function animateBody(p,speed,dt){
- const u=p.userData,t=gameClock*9+u.animOffset;
- const swing=Math.sin(t)*Math.min(1,speed)*.65;
- u.legs.forEach(l=>{l.thigh.rotation.x=swing*l.side*-1;l.knee.rotation.x=Math.max(0,-swing*l.side)*.85});
- u.arms.forEach(a=>{a.arm.rotation.x=-swing*a.side*.45});
- if(u.sliding>0){u.sliding=Math.max(0,u.sliding-dt);p.position.y=.05;p.rotation.x=-.8}
- else{p.position.y=0;p.rotation.x=0}
+function smoothAngle(current,target,maxStep){
+ let diff=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+ return current+THREE.MathUtils.clamp(diff,-maxStep,maxStep);
 }
-function moveTo(p,target,speed,dt){
- const dx=target.x-p.position.x,dz=target.z-p.position.z,d=Math.hypot(dx,dz);
- if(d>.15){const step=Math.min(d,speed*dt);p.position.x+=dx/d*step;p.position.z+=dz/d*step;p.rotation.y=Math.atan2(dx,dz)}
+function animateBody(p,dt){
+ const u=p.userData;
+ const speed=u.velocity.length();
+ const moving=speed>.18;
+ const stride=THREE.MathUtils.clamp(speed/5.2,0,1.35);
+ u.gaitPhase+=dt*(5+speed*2.2);
+ const phase=u.gaitPhase;
+ const swing=Math.sin(phase)*.72*stride;
+ u.legs.forEach(l=>{
+  l.thigh.rotation.x=swing*l.side*-1;
+  l.knee.rotation.x=Math.max(0,Math.sin(phase*l.side+Math.PI/2))*.85*stride;
+ });
+ u.arms.forEach(a=>{a.arm.rotation.x=-swing*a.side*.55});
+ u.bodyBob=moving?Math.abs(Math.sin(phase*2))*.045*stride:0;
+ p.position.y=u.sliding>0?.05:u.bodyBob;
+ p.rotation.x=u.sliding>0?-.8:0;
+}
+function moveTo(p,target,maxSpeed,dt){
+ const u=p.userData;
+ const dx=target.x-p.position.x,dz=target.z-p.position.z;
+ const d=Math.hypot(dx,dz);
+ const desired=new THREE.Vector3();
+ if(d>.12){
+  const speed=Math.min(maxSpeed,Math.sqrt(d)*2.25);
+  desired.set(dx/d*speed,0,dz/d*speed);
+  const angle=Math.atan2(dx,dz);
+  p.rotation.y=smoothAngle(p.rotation.y,angle,dt*5.5);
+ }
+ const acceleration=10;
+ u.velocity.x+=THREE.MathUtils.clamp(desired.x-u.velocity.x,-acceleration*dt,acceleration*dt);
+ u.velocity.z+=THREE.MathUtils.clamp(desired.z-u.velocity.z,-acceleration*dt,acceleration*dt);
+ p.position.x+=u.velocity.x*dt;
+ p.position.z+=u.velocity.z*dt;
  return d;
 }
 function formationTarget(p,team){
@@ -287,20 +313,50 @@ function updateTeamAI(arr,team,dt){
  moveTo(keeper,new THREE.Vector3(kx,0,kz),3.4,dt);
 }
 function userMove(dt){
+ const p=controlled,u=p.userData;
  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
  const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
- const v=new THREE.Vector3(side,0,-forward);
- const moving=v.length()>0;
- const sprint=(keys.shift&&stamina>0&&moving);
+ const input=new THREE.Vector3(side,0,-forward);
+ const moving=input.lengthSq()>0;
+ if(moving)input.normalize();
+ const sprint=keys.shift&&stamina>0&&moving;
  if(sprint)stamina=Math.max(0,stamina-23*dt);else stamina=Math.min(100,stamina+13*dt);
- if(controlled.userData.sliding>0){
-  controlled.position.addScaledVector(controlled.userData.slideDir,9*dt);
- }else if(moving){
-  v.normalize();controlled.position.addScaledVector(v,(sprint?8.5:5.2)*dt);controlled.rotation.y=Math.atan2(v.x,v.z);
+ const maxSpeed=sprint?7.4:4.8;
+ const desired=input.multiplyScalar(maxSpeed);
+ const acceleration=moving?15:19;
+ u.velocity.x+=THREE.MathUtils.clamp(desired.x-u.velocity.x,-acceleration*dt,acceleration*dt);
+ u.velocity.z+=THREE.MathUtils.clamp(desired.z-u.velocity.z,-acceleration*dt,acceleration*dt);
+ if(u.sliding>0){
+  u.sliding=Math.max(0,u.sliding-dt);
+  u.velocity.lerp(u.slideDir.clone().multiplyScalar(8),Math.min(1,dt*5));
  }
- controlled.position.x=THREE.MathUtils.clamp(controlled.position.x,-17.2,17.2);
- controlled.position.z=THREE.MathUtils.clamp(controlled.position.z,-28,28);
- animateBody(controlled,moving?(sprint?1:.7):0,dt);
+ p.position.x+=u.velocity.x*dt;
+ p.position.z+=u.velocity.z*dt;
+ if(moving&&u.sliding<=0){
+  const angle=Math.atan2(input.x,input.z);
+  p.rotation.y=smoothAngle(p.rotation.y,angle,dt*7);
+ }
+ p.position.x=THREE.MathUtils.clamp(p.position.x,-17.2,17.2);
+ p.position.z=THREE.MathUtils.clamp(p.position.z,-28,28);
+}
+function resolvePlayerCollisions(){
+ const players=[...home,...away];
+ for(let i=0;i<players.length;i++){
+  for(let j=i+1;j<players.length;j++){
+   const a=players[i],b=players[j];
+   const dx=b.position.x-a.position.x,dz=b.position.z-a.position.z;
+   const d=Math.hypot(dx,dz),min=.72;
+   if(d>0&&d<min){
+    const push=(min-d)*.5, nx=dx/d,nz=dz/d;
+    a.position.x-=nx*push;a.position.z-=nz*push;
+    b.position.x+=nx*push;b.position.z+=nz*push;
+   }
+  }
+ }
+ for(const p of players){
+  p.position.x=THREE.MathUtils.clamp(p.position.x,-17.2,17.2);
+  p.position.z=THREE.MathUtils.clamp(p.position.z,-28,28);
+ }
 }
 function nearestTeammate(){
  let best=null,d=Infinity;
