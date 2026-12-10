@@ -68,7 +68,7 @@ let homeKeeper,awayKeeper,scoreH=0,scoreA=0;
 let matchMin=0,phase='menu',phaseTimer=0,half=1,matchStarted=false;
 let lastFrame=performance.now(),keys={},keyLatch={};
 let restartTeam=0,restartType='',restartPos=new THREE.Vector3(),restartTaker=null,lastTouchTeam=0;
-let gameClock=0,aiThink=0,stamina=100,shootCooldown=0;
+let gameClock=0,aiThink=0,stamina=100,shootCooldown=0,aiBallCooldown=0;
 const teamDefs={
  real:{shirt:0xf2f2f2,shorts:0x172b56},
  barca:{shirt:0x263e85,shorts:0x8c1f37},
@@ -126,18 +126,21 @@ function makeStadium(){
 function createFootballer(colors,isKeeper=false){
  const root=new THREE.Group();
  const shirt=mat(colors.shirt),shorts=mat(colors.shorts),skin=mat(0xc68e6a),sock=mat(0xececec),boot=mat(0x121820),hair=mat(0x241a16);
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.48,5,12),shirt);torso.position.y=1.48;root.add(torso);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.52,6,14),shirt);torso.position.y=1.48;root.add(torso);
+ const shoulders=new THREE.Mesh(new THREE.SphereGeometry(.39,14,10),shirt);shoulders.scale.set(1,.55,.72);shoulders.position.set(0,1.72,0);root.add(shoulders);
  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.10,.12,.14,10),skin);neck.position.y=1.91;root.add(neck);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),skin);head.position.y=2.12;root.add(head);
  const haircap=new THREE.Mesh(new THREE.SphereGeometry(.225,16,10,0,Math.PI*2,0,Math.PI*.52),hair);haircap.position.y=2.16;root.add(haircap);
- const pelvis=new THREE.Mesh(new THREE.BoxGeometry(.53,.25,.32),shorts);pelvis.position.y=1;root.add(pelvis);
+ const pelvis=new THREE.Mesh(new THREE.BoxGeometry(.56,.27,.36),shorts);pelvis.position.y=1;root.add(pelvis);
+ const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.025,6,14),mat(0xe8e8e8));collar.rotation.x=Math.PI/2;collar.position.set(0,1.91,0);root.add(collar);
  const legs=[],arms=[];
  for(const side of [-1,1]){
   const thigh=new THREE.Group();thigh.position.set(side*.17,.91,0);root.add(thigh);
   const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.32,4,8),shorts);upper.position.y=-.22;thigh.add(upper);
   const knee=new THREE.Group();knee.position.y=-.43;thigh.add(knee);
   const lower=new THREE.Mesh(new THREE.CapsuleGeometry(.082,.34,4,8),sock);lower.position.y=-.2;knee.add(lower);
-  const bootmesh=new THREE.Mesh(new THREE.BoxGeometry(.19,.11,.34),boot);bootmesh.position.set(0,-.4,-.07);knee.add(bootmesh);
+  const bootmesh=new THREE.Mesh(new THREE.BoxGeometry(.20,.12,.38),boot);bootmesh.position.set(0,-.4,-.10);knee.add(bootmesh);
+  const sole=new THREE.Mesh(new THREE.BoxGeometry(.205,.035,.37),mat(0x30343a));sole.position.set(0,-.455,-.10);knee.add(sole);
   legs.push({thigh,knee,side});
   const arm=new THREE.Group();arm.position.set(side*.39,1.7,0);root.add(arm);
   const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.20,4,8),shirt);sleeve.position.y=-.14;arm.add(sleeve);
@@ -231,38 +234,41 @@ function smoothAngle(current,target,maxStep){
 function animateBody(p,dt){
  const u=p.userData;
  const speed=u.velocity.length();
- const moving=speed>.18;
- const stride=THREE.MathUtils.clamp(speed/5.2,0,1.35);
- u.gaitPhase+=dt*(5+speed*2.2);
+ const moving=speed>.22;
+ const stride=THREE.MathUtils.clamp(speed/5.5,0,1.35);
+ u.gaitPhase+=dt*(5+speed*2.35);
  const phase=u.gaitPhase;
- const swing=Math.sin(phase)*.72*stride;
+ const swing=Math.sin(phase)*.78*stride;
  u.legs.forEach(l=>{
   l.thigh.rotation.x=swing*l.side*-1;
-  l.knee.rotation.x=Math.max(0,Math.sin(phase*l.side+Math.PI/2))*.85*stride;
+  l.knee.rotation.x=Math.max(0,Math.sin(phase*l.side+Math.PI/2))*.95*stride;
  });
- u.arms.forEach(a=>{a.arm.rotation.x=-swing*a.side*.55});
- u.bodyBob=moving?Math.abs(Math.sin(phase*2))*.045*stride:0;
- p.position.y=u.sliding>0?.05:u.bodyBob;
- p.rotation.x=u.sliding>0?-.8:0;
+ u.arms.forEach(a=>{a.arm.rotation.x=-swing*a.side*.62+(u.sliding>0?-.45:0)});
+ u.bodyBob=moving?Math.abs(Math.sin(phase*2))*.055*stride:0;
+ p.position.y=u.sliding>0?.06:u.bodyBob;
+ p.rotation.x=u.sliding>0?-.95:0;
+ p.rotation.z=u.sliding>0?u.slideSide*.22:0;
 }
+
 function moveTo(p,target,maxSpeed,dt){
  const u=p.userData;
  const dx=target.x-p.position.x,dz=target.z-p.position.z;
  const d=Math.hypot(dx,dz);
  const desired=new THREE.Vector3();
- if(d>.12){
-  const speed=Math.min(maxSpeed,Math.sqrt(d)*2.25);
+ if(d>.10){
+  const speed=Math.min(maxSpeed,Math.sqrt(d)*2.65);
   desired.set(dx/d*speed,0,dz/d*speed);
   const angle=Math.atan2(dx,dz);
-  p.rotation.y=smoothAngle(p.rotation.y,angle,dt*5.5);
+  p.rotation.y=smoothAngle(p.rotation.y,angle,dt*(u.velocity.length()>3?4.8:7.5));
  }
- const acceleration=10;
+ const acceleration=d<.5?17:12.5;
  u.velocity.x+=THREE.MathUtils.clamp(desired.x-u.velocity.x,-acceleration*dt,acceleration*dt);
  u.velocity.z+=THREE.MathUtils.clamp(desired.z-u.velocity.z,-acceleration*dt,acceleration*dt);
  p.position.x+=u.velocity.x*dt;
  p.position.z+=u.velocity.z*dt;
  return d;
 }
+
 function formationTarget(p,team){
  const u=p.userData,sign=attackSign(team);
  let bx=ball.position.x,bz=ball.position.z;
@@ -278,40 +284,84 @@ function formationTarget(p,team){
  if(u.role==='LB'||u.role==='RB')tz+=sign*1.5;
  return new THREE.Vector3(THREE.MathUtils.clamp(tx,-16,16),0,THREE.MathUtils.clamp(tz,-27,27));
 }
+function getPossessionTeam(){
+ const h=closest(home,ball.position,false),a=closest(away,ball.position,false);
+ if(Math.min(h.distance,a.distance)<3.2)return h.distance<=a.distance?0:1;
+ return lastTouchTeam;
+}
 function updateTeamAI(arr,team,dt){
  const enemy=team===0?away:home;
  const mine=team===0?home:away;
- const ownBall=attackSign(team)<0?ball.position.z>0:ball.position.z<0;
- const candidates=mine.filter(p=>!p.userData.isKeeper);
- const closestMine=closest(candidates,ball.position,false).player;
- const closestEnemy=closest(enemy.filter(p=>!p.userData.isKeeper),ball.position,false).player;
+ const possession=getPossessionTeam();
+ const attacking=possession===team;
+ const candidates=mine.filter(p=>!p.userData.isKeeper && !(team===0&&p===controlled));
+ const ordered=[...candidates].sort((a,b)=>a.position.distanceTo(ball.position)-b.position.distanceTo(ball.position));
+ const first=ordered[0],second=ordered[1];
+ const enemyCarrier=closest(enemy,ball.position,false).player;
  for(const p of candidates){
   const u=p.userData;
   let target=formationTarget(p,team);
-  // Only the closest midfielder/forward presses. A second player covers nearby passing lanes.
-  if(!ownBall&&p===closestMine){
-   target=new THREE.Vector3(ball.position.x,0,ball.position.z+(team===0?1.2:-1.2));
-  }else if(!ownBall&&closestEnemy&&p!==closestMine&&p.position.distanceTo(closestEnemy.position)<8){
-   target.lerp(closestEnemy.position,.18);
-  }
-  // With possession, players make forward runs or provide width; they do not all chase the ball.
-  if(ownBall){
-   if(['ST','LW','RW'].includes(u.role)){
-    target.z+=team===0?-3:3;
-    target.x+=THREE.MathUtils.clamp((p.position.x-ball.position.x)*.12,-2,2);
+  let speed=4.8;
+  if(!attacking){
+   // Two closest defenders press; the rest protect the centre and passing lanes.
+   if(p===first){
+    target=new THREE.Vector3(ball.position.x,0,ball.position.z+(team===0?1.0:-1.0));speed=6.4;
+   }else if(p===second && enemyCarrier){
+    target=new THREE.Vector3(enemyCarrier.position.x*.72+ball.position.x*.28,0,enemyCarrier.position.z*.72+ball.position.z*.28);speed=5.5;
+   }else if(['CB','LB','RB'].includes(u.role)){
+    target.x=THREE.MathUtils.clamp(ball.position.x*.48+u.baseX*.52,-14,14);
+    target.z=team===0?Math.max(target.z,ball.position.z+7):Math.min(target.z,ball.position.z-7);
+   }
+  }else{
+   if(p===first && p.position.distanceTo(ball.position)<4.5){
+    const sign=attackSign(team);
+    target=new THREE.Vector3(ball.position.x,0,ball.position.z+sign*2.2);speed=5.8;
+   }else if(['ST','LW','RW'].includes(u.role)){
+    target.z+=attackSign(team)*5.5;
+    target.x+=THREE.MathUtils.clamp((ball.position.x-p.position.x)*.22,-3.5,3.5);speed=5.4;
    }else if(u.role==='CM'){
-    target.x+=THREE.MathUtils.clamp((ball.position.x-p.position.x)*.18,-2,2);
-    target.z+=team===0?-1.5:1.5;
+    target.x+=THREE.MathUtils.clamp((ball.position.x-p.position.x)*.24,-3,3);
+    target.z+=attackSign(team)*2.5;speed=5.0;
+   }else if(['LB','RB'].includes(u.role)){
+    target.z+=attackSign(team)*3.2;speed=4.8;
    }
   }
-  moveTo(p,target,u.role==='ST'?4.4:3.7,dt);
+  moveTo(p,target,speed,dt);
  }
- // Goalkeeper stays between ball and centre of goal; advances slightly for through balls.
+ // Goalkeeper tracks the ball laterally and comes off the line for nearby danger.
  const keeper=team===0?homeKeeper:awayKeeper,goalZ=-attackSign(team)*27;
- const kx=THREE.MathUtils.clamp(ball.position.x*.42,-3.1,3.1);
- const kz=goalZ+(Math.abs(ball.position.z-goalZ)<11?attackSign(team)*1.8:0);
- moveTo(keeper,new THREE.Vector3(kx,0,kz),3.4,dt);
+ const kx=THREE.MathUtils.clamp(ball.position.x*.62,-3.25,3.25);
+ const danger=Math.abs(ball.position.z-goalZ)<15;
+ const kz=goalZ+(danger?attackSign(team)*Math.min(5,(15-Math.abs(ball.position.z-goalZ))*.35):0);
+ moveTo(keeper,new THREE.Vector3(kx,0,kz),danger?5.0:3.8,dt);
 }
+function updateAIBall(dt){
+ aiBallCooldown=Math.max(0,aiBallCooldown-dt);
+ const team=getPossessionTeam();
+ const arr=team===0?home:away;
+ const carrier=closest(arr,ball.position,false).player;
+ if(!carrier || (team===0&&carrier===controlled) || carrier.position.distanceTo(ball.position)>1.65 || ball.position.y>1.25)return;
+ const sign=attackSign(team),goalZ=sign<0?-Z:Z;
+ const facing=new THREE.Vector3(Math.sin(carrier.rotation.y),0,Math.cos(carrier.rotation.y));
+ ball.position.set(carrier.position.x+facing.x*.72,.32,carrier.position.z+facing.z*.72);
+ if(aiBallCooldown>0)return;
+ const distanceToGoal=Math.abs(goalZ-carrier.position.z);
+ if(distanceToGoal<19 && Math.abs(carrier.position.x)<10){
+  const aim=new THREE.Vector3(-carrier.position.x*.12,0,goalZ);
+  const dir=aim.sub(ball.position).normalize();
+  ballVel.set(dir.x*(distanceToGoal<11?19:15),distanceToGoal<13?3.2:1.6,dir.z*(distanceToGoal<11?19:15));
+  aiBallCooldown=1.1;lastTouchTeam=team;return;
+ }
+ const mates=arr.filter(p=>p!==carrier&&!p.userData.isKeeper).sort((a,b)=>{
+  const sa=(a.position.distanceTo(carrier.position))+(sign*(a.position.z-carrier.position.z)<0?8:0);
+  const sb=(b.position.distanceTo(carrier.position))+(sign*(b.position.z-carrier.position.z)<0?8:0);return sa-sb;
+ });
+ if(mates.length){
+  const mate=mates[0],dir=mate.position.clone().sub(ball.position).normalize();
+  ballVel.set(dir.x*12,1.1,dir.z*12);aiBallCooldown=.85;lastTouchTeam=team;
+ }
+}
+
 function userMove(dt){
  const p=controlled,u=p.userData;
  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
@@ -328,8 +378,9 @@ function userMove(dt){
  u.velocity.z+=THREE.MathUtils.clamp(desired.z-u.velocity.z,-acceleration*dt,acceleration*dt);
  if(u.sliding>0){
   u.sliding=Math.max(0,u.sliding-dt);
-  u.velocity.lerp(u.slideDir.clone().multiplyScalar(8),Math.min(1,dt*5));
+  u.velocity.lerp(u.slideDir.clone().multiplyScalar(7.2),Math.min(1,dt*3.2));
  }
+ else if(!moving){u.velocity.multiplyScalar(Math.max(0,1-dt*7));}
  p.position.x+=u.velocity.x*dt;
  p.position.z+=u.velocity.z*dt;
  if(moving&&u.sliding<=0){
@@ -338,7 +389,8 @@ function userMove(dt){
  }
  p.position.x=THREE.MathUtils.clamp(p.position.x,-17.2,17.2);
  p.position.z=THREE.MathUtils.clamp(p.position.z,-28,28);
-}
+  if(p.userData.sliding<=0){p.userData.velocity.x*=.985;p.userData.velocity.z*=.985;}
+ }
 function resolvePlayerCollisions(){
  const players=[...home,...away];
  for(let i=0;i<players.length;i++){
@@ -377,16 +429,27 @@ function switchPlayer(){
  if(p)controlled=p;
 }
 function trySlide(){
- if(controlled.userData.sliding>0)return;
- controlled.userData.sliding=.58;
- const d=new THREE.Vector3(Math.sin(controlled.rotation.y),0,Math.cos(controlled.rotation.y));
- controlled.userData.slideDir=d;
+ const u=controlled.userData;
+ if(u.sliding>0 || phase!=='playing')return;
+ const speed=u.velocity.length();
+ const facing=new THREE.Vector3(Math.sin(controlled.rotation.y),0,Math.cos(controlled.rotation.y));
+ // A tackle is a short, committed low movement, not a speed boost.
+ u.sliding=.78;
+ u.slideDir=facing.clone().multiplyScalar(1).add(u.velocity.clone().multiplyScalar(.12)).normalize();
+ u.slideSide=Math.sign(u.slideDir.x||1);
+ u.velocity.copy(u.slideDir).multiplyScalar(Math.max(5.5,Math.min(8.5,speed+5.2)));
  const rival=closest(away.filter(p=>!p.userData.isKeeper),controlled.position,false);
- if(rival.player&&rival.distance<1.6){
+ if(rival.player){
   const toBall=ball.position.distanceTo(rival.player.position);
-  if(toBall<1.7){ballVel.set(d.x*8,2,d.z*8)}
+  const towardRival=rival.player.position.clone().sub(controlled.position).normalize();
+  const alignment=facing.dot(towardRival);
+  if(rival.distance<2.15 && toBall<2.0 && alignment>.15){
+   const clear=facing.clone().multiplyScalar(7.5);
+   ballVel.set(clear.x,1.0,clear.z);lastTouchTeam=0;
+  }
  }
 }
+
 function handleBall(dt){
  ballVel.y-=9.8*dt;ball.position.addScaledVector(ballVel,dt);
  if(ball.position.y<.32){ball.position.y=.32;if(ballVel.y< -1.2)ballVel.y*=-.42;else ballVel.y=0;ballVel.x*=Math.pow(.985,dt*60);ballVel.z*=Math.pow(.985,dt*60)}
@@ -464,6 +527,9 @@ function loop(now){
   matchMin+=dt/6;
   userMove(dt);
   updateTeamAI(home,0,dt);updateTeamAI(away,1,dt);
+  updateAIBall(dt);
+  resolvePlayerCollisions();
+  for(const p of [...home,...away])animateBody(p,dt);
   handleBall(dt);
   checkHalfTime();
   if(phase==='playing')updateScore();
