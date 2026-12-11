@@ -8,12 +8,12 @@
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#071321;color:#fff;font-family:Arial,sans-serif}
 #game{position:fixed;inset:0}#menu{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 70% 35%,#245a55,#071321 65%)}
 .panel{width:min(650px,94vw);padding:30px;background:#091827ed;border:1px solid #ffffff30;border-radius:18px;text-align:center}
-.logo{font-size:64px;font-weight:1000;letter-spacing:5px;color:#62f5b0}.sub{color:#b9c9d8;letter-spacing:3px;margin:8px 0 28px}
+.logo{font-size:64px;font-weight:1000;letter-spacing:5px;color:#62f5b0;text-shadow:0 0 25px #62f5b055}.sub{color:#b9c9d8;letter-spacing:3px;margin:8px 0 28px}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left;margin:20px 0}
 label{font-size:13px;color:#c7d6e3}select,button{width:100%;padding:14px;border:0;border-radius:8px;font-weight:bold}
 select{margin-top:7px;background:#172b40;color:white;border:1px solid #53677d}
 button{background:#62f5b0;color:#06150f;cursor:pointer;margin-top:8px}button.secondary{background:#24384e;color:white}
-#hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:3;display:none;background:#071321eF;border:1px solid #ffffff35;border-radius:10px;padding:10px 24px;text-align:center;min-width:260px}
+#hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:3;display:none;background:linear-gradient(135deg,#071321f5,#14283bf5);border:1px solid #62f5b088;border-radius:12px;padding:11px 28px;text-align:center;min-width:300px;box-shadow:0 8px 30px #0008}
 #score{font-size:24px;font-weight:900}#clock{font-size:13px;color:#62f5b0;margin-top:4px}
 #status{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:3;background:#071321dd;border-radius:8px;padding:10px 18px;font-weight:bold;display:none}
 #controls{position:fixed;bottom:12px;left:12px;z-index:3;background:#071321d9;border-radius:8px;padding:10px;font-size:12px;line-height:1.6;display:none}
@@ -125,31 +125,60 @@ function makeStadium(){
 }
 function createFootballer(colors,isKeeper=false){
  const root=new THREE.Group();
- const shirt=mat(colors.shirt),shorts=mat(colors.shorts),skin=mat(0xc68e6a),sock=mat(0xececec),boot=mat(0x121820),hair=mat(0x241a16);
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.52,6,14),shirt);torso.position.y=1.48;root.add(torso);
- const shoulders=new THREE.Mesh(new THREE.SphereGeometry(.39,14,10),shirt);shoulders.scale.set(1,.55,.72);shoulders.position.set(0,1.72,0);root.add(shoulders);
- const neck=new THREE.Mesh(new THREE.CylinderGeometry(.10,.12,.14,10),skin);neck.position.y=1.91;root.add(neck);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),skin);head.position.y=2.12;root.add(head);
- const haircap=new THREE.Mesh(new THREE.SphereGeometry(.225,16,10,0,Math.PI*2,0,Math.PI*.52),hair);haircap.position.y=2.16;root.add(haircap);
- const pelvis=new THREE.Mesh(new THREE.BoxGeometry(.56,.27,.36),shorts);pelvis.position.y=1;root.add(pelvis);
- const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.025,6,14),mat(0xe8e8e8));collar.rotation.x=Math.PI/2;collar.position.set(0,1.91,0);root.add(collar);
+ const shirt=mat(colors.shirt,.72),shorts=mat(colors.shorts,.78),skin=mat([0xb87955,0xc68e6a,0xd9a17c,0x936044,0xe0b18c][Math.floor(Math.random()*5)],.9),sock=mat(0xececec),boot=mat(0x111820,.45),hair=mat([0x211812,0x35251c,0x111315,0x65452e][Math.floor(Math.random()*4)]);
+ const detail=mat(0xffffff,.7),dark=mat(0x171719,.6),eyeMat=mat(0x17120f,.45);
+ // Tronco con proporciones humanas: cadera estrecha, pecho y hombros más anchos.
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.285,.48,8,16),shirt);torso.scale.set(1.13,1,0.78);torso.position.y=1.43;root.add(torso);
+ const chest=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),shirt);chest.scale.set(.39,.30,.245);chest.position.set(0,1.66,0);root.add(chest);
+ const waist=new THREE.Mesh(new THREE.CylinderGeometry(.235,.29,.24,14),shirt);waist.position.y=1.16;root.add(waist);
+ const pelvis=new THREE.Mesh(new THREE.BoxGeometry(.49,.25,.32),shorts);pelvis.position.y=.99;root.add(pelvis);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.085,.105,.15,12),skin);neck.position.y=1.84;root.add(neck);
+ // Cabeza con rasgos faciales visibles desde el frente del futbolista (+Z).
+ const headGroup=new THREE.Group();headGroup.position.set(0,2.035,0);root.add(headGroup);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.205,20,16),skin);head.scale.set(.88,1.12,.91);headGroup.add(head);
+ const earGeo=new THREE.SphereGeometry(.052,10,8);
+ for(const side of [-1,1]){const ear=new THREE.Mesh(earGeo,skin);ear.position.set(side*.185,-.015,.005);ear.scale.set(.72,1.15,.7);headGroup.add(ear)}
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),skin);nose.scale.set(.72,1,.8);nose.position.set(0,-.015,.188);headGroup.add(nose);
+ const eyes=[];
+ for(const side of [-1,1]){
+  const eyeWhite=new THREE.Mesh(new THREE.SphereGeometry(.026,10,8),detail);eyeWhite.scale.set(1,.72,.45);eyeWhite.position.set(side*.072,.055,.174);headGroup.add(eyeWhite);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),eyeMat);pupil.position.set(side*.072,.055,.187);headGroup.add(pupil);eyes.push(pupil);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.064,.012,.012),hair);brow.position.set(side*.072,.092,.18);brow.rotation.z=side*-.08;headGroup.add(brow);
+ }
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(.07,.009,.012),mat(0x75463b));mouth.position.set(0,-.105,.177);headGroup.add(mouth);
+ // Peinado corto, con volumen superior y laterales.
+ const hairTop=new THREE.Mesh(new THREE.SphereGeometry(.207,18,12,0,Math.PI*2,0,Math.PI*.57),hair);hairTop.position.y=.055;headGroup.add(hairTop);
+ const fringe=new THREE.Mesh(new THREE.SphereGeometry(.105,12,8),hair);fringe.scale.set(1,.34,.45);fringe.position.set(0,.085,.16);headGroup.add(fringe);
+ // Cuello de la camiseta, mangas y detalles de equipación.
+ const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.022,8,18),mat(0xe8e8e8));collar.rotation.x=Math.PI/2;collar.position.set(0,1.84,0);root.add(collar);
+ const chestStripe=new THREE.Mesh(new THREE.BoxGeometry(.055,.48,.012),mat(colors.accent??0xffffff));chestStripe.position.set(.13,1.45,.218);root.add(chestStripe);
+ const badge=new THREE.Mesh(new THREE.CircleGeometry(.055,16),mat(colors.accent??0xf4d35e));badge.position.set(-.19,1.59,.204);root.add(badge);
  const legs=[],arms=[];
  for(const side of [-1,1]){
-  const thigh=new THREE.Group();thigh.position.set(side*.17,.91,0);root.add(thigh);
-  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.32,4,8),shorts);upper.position.y=-.22;thigh.add(upper);
-  const knee=new THREE.Group();knee.position.y=-.43;thigh.add(knee);
-  const lower=new THREE.Mesh(new THREE.CapsuleGeometry(.082,.34,4,8),sock);lower.position.y=-.2;knee.add(lower);
-  const bootmesh=new THREE.Mesh(new THREE.BoxGeometry(.20,.12,.38),boot);bootmesh.position.set(0,-.4,-.10);knee.add(bootmesh);
-  const sole=new THREE.Mesh(new THREE.BoxGeometry(.205,.035,.37),mat(0x30343a));sole.position.set(0,-.455,-.10);knee.add(sole);
-  legs.push({thigh,knee,side});
-  const arm=new THREE.Group();arm.position.set(side*.39,1.7,0);root.add(arm);
-  const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.20,4,8),shirt);sleeve.position.y=-.14;arm.add(sleeve);
-  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.27,4,8),skin);forearm.position.y=-.4;arm.add(forearm);
-  if(isKeeper){const glove=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),mat(0xffd12a));glove.position.y=-.58;arm.add(glove)}
-  arms.push({arm,side});
+  const hip=new THREE.Group();hip.position.set(side*.145,.91,0);root.add(hip);
+  const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.30,6,10),shorts);thigh.position.y=-.20;hip.add(thigh);
+  const knee=new THREE.Group();knee.position.y=-.405;hip.add(knee);
+  const kneecap=new THREE.Mesh(new THREE.SphereGeometry(.095,10,8),skin);kneecap.scale.set(.9,.85,.82);kneecap.position.y=-.025;knee.add(kneecap);
+  const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.068,.34,6,10),sock);shin.position.y=-.205;knee.add(shin);
+  const sockBand=new THREE.Mesh(new THREE.CylinderGeometry(.071,.073,.075,12),mat(colors.accent??0x26384a));sockBand.position.y=-.08;knee.add(sockBand);
+  const bootGroup=new THREE.Group();bootGroup.position.set(0,-.405,.035);knee.add(bootGroup);
+  const bootBody=new THREE.Mesh(new THREE.BoxGeometry(.17,.115,.34),boot);bootBody.position.set(0,0,.065);bootGroup.add(bootBody);
+  const toe=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),boot);toe.scale.set(.95,.62,1.3);toe.position.set(0,-.008,.19);bootGroup.add(toe);
+  const sole=new THREE.Mesh(new THREE.BoxGeometry(.176,.025,.35),mat(0x33383d));sole.position.set(0,-.06,.07);bootGroup.add(sole);
+  legs.push({thigh:hip,knee,boot:bootGroup,side});
+  const shoulder=new THREE.Group();shoulder.position.set(side*.36,1.68,0);root.add(shoulder);
+  const shoulderCap=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),shirt);shoulderCap.scale.set(1,.95,.9);shoulderCap.position.y=-.025;shoulder.add(shoulderCap);
+  const upperArm=new THREE.Mesh(new THREE.CapsuleGeometry(.078,.22,6,10),shirt);upperArm.position.y=-.16;shoulder.add(upperArm);
+  const elbow=new THREE.Group();elbow.position.y=-.32;shoulder.add(elbow);
+  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.061,.24,6,10),skin);forearm.position.y=-.145;elbow.add(forearm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),skin);hand.position.y=-.30;elbow.add(hand);
+  if(isKeeper){const glove=new THREE.Mesh(new THREE.BoxGeometry(.16,.12,.08),mat(0xffd12a));glove.position.set(0,-.30,.025);elbow.add(glove)}
+  arms.push({arm:shoulder,elbow,side});
  }
+ // Espalda y dorsal sencillo para dar aspecto de camiseta de partido.
+ const backNumber=new THREE.Mesh(new THREE.PlaneGeometry(.22,.28),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));backNumber.position.set(0,1.48,-.205);root.add(backNumber);
  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
- root.userData={legs,arms,isKeeper,role:'',baseX:0,baseZ:0,team:0,number:0,sliding:0,slideDir:new THREE.Vector3(),animOffset:Math.random()*6,velocity:new THREE.Vector3(),gaitPhase:Math.random()*6,bodyBob:0};
+ root.userData={legs,arms,isKeeper,role:'',baseX:0,baseZ:0,team:0,number:0,sliding:0,slideDir:new THREE.Vector3(),slideSide:0,animOffset:Math.random()*6,velocity:new THREE.Vector3(),gaitPhase:Math.random()*6,bodyBob:0,headGroup};
  scene.add(root);return root;
 }
 const FORM=[
@@ -160,7 +189,8 @@ function createTeam(id,teamNo){
  for(let i=0;i<11;i++){
   const keeper=i===0,p=createFootballer(keeper?{shirt:teamNo===0?0x243b51:0x713b29,shorts:0xf0c72c}:{shirt:def.shirt,shorts:def.shorts},keeper);
   const x=FORM[i][0],z=teamNo===0?FORM[i][1]:-FORM[i][1];
-  p.position.set(x,0,z);p.userData.baseX=x;p.userData.baseZ=z;p.userData.team=teamNo;p.userData.number=i;
+  p.position.set(x,0,z);p.scale.setScalar(.97+Math.random()*.07);p.userData.baseX=x;p.userData.baseZ=z;p.userData.team=teamNo;p.userData.number=i;
+  const numberCanvas=document.createElement('canvas');numberCanvas.width=128;numberCanvas.height=128;const nctx=numberCanvas.getContext('2d');nctx.clearRect(0,0,128,128);nctx.fillStyle=(def.shirt===0xf2f2f2||def.shirt===0xe8e8e8)?'#17243a':'#ffffff';nctx.font='900 92px Arial';nctx.textAlign='center';nctx.textBaseline='middle';nctx.fillText(String(i===0?1:i+1),64,66);const numberTex=new THREE.CanvasTexture(numberCanvas);numberTex.colorSpace=THREE.SRGBColorSpace;const numberMat=new THREE.MeshBasicMaterial({map:numberTex,transparent:true,side:THREE.DoubleSide,depthWrite:false});const numberMesh=new THREE.Mesh(new THREE.PlaneGeometry(.24,.25),numberMat);numberMesh.position.set(0,1.48,-.213);numberMesh.rotation.y=Math.PI;p.add(numberMesh);
   p.userData.role=['GK','LB','CB','CB','RB','LM','CM','RM','LW','ST','RW'][i];
   arr.push(p);
  }
@@ -241,9 +271,14 @@ function animateBody(p,dt){
  const swing=Math.sin(phase)*.78*stride;
  u.legs.forEach(l=>{
   l.thigh.rotation.x=swing*l.side*-1;
-  l.knee.rotation.x=Math.max(0,Math.sin(phase*l.side+Math.PI/2))*.95*stride;
+  l.knee.rotation.x=Math.max(0,Math.sin(phase*l.side+Math.PI/2))*.82*stride;
+  l.boot.rotation.x=-l.knee.rotation.x*.22;
  });
- u.arms.forEach(a=>{a.arm.rotation.x=-swing*a.side*.62+(u.sliding>0?-.45:0)});
+ u.arms.forEach(a=>{
+  a.arm.rotation.x=-swing*a.side*.58+(u.sliding>0?-.38:0);
+  a.arm.rotation.z=a.side*(u.sliding>0?.30:.035);
+  a.elbow.rotation.x=-.22-.28*stride;
+ });
  u.bodyBob=moving?Math.abs(Math.sin(phase*2))*.055*stride:0;
  p.position.y=u.sliding>0?.06:u.bodyBob;
  p.rotation.x=u.sliding>0?-.95:0;
